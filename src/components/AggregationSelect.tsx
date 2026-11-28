@@ -1,6 +1,7 @@
 import { Select } from '@fluentui/react-components';
 import type { AggregationLevel } from '@/lib/aggregationLevels';
 import { useT } from '@/lib/language';
+import { useArrowAggregation } from '@/lib/useArrowAggregation';
 
 /**
  * The aggregation picker of the chart windows (Live Monitoring's large window, Smart Analytics): "Raw readings" - the values as the Device sent
@@ -12,6 +13,7 @@ export function AggregationSelect({
   onChange,
   ariaLabel,
   rawCalculationOff = false,
+  arrowKeys = false,
 }: {
   levels: readonly AggregationLevel[];
   value: string;
@@ -19,8 +21,14 @@ export function AggregationSelect({
   ariaLabel?: string;
   /** True when the RAW calculation of the shown Sensor(s) is off: "Raw readings" says so, like a level whose calculation is off. */
   rawCalculationOff?: boolean;
+  /**
+   * In a large chart window: Left / Right choose the previous / next aggregation wherever the focus is in the window (not only while this select has it, so
+   * the first button - the "Target and tolerance" switch - cannot take them). Off for the toolbar select of the page.
+   */
+  arrowKeys?: boolean;
 }) {
   const t = useT();
+  useArrowAggregation(arrowKeys, ['', ...levels.map((l) => l.key)], value, onChange);
   return (
     <Select aria-label={ariaLabel ?? t('Aggregation')} value={value} onChange={(_, d) => onChange(d.value)} size="small">
       <option value="">

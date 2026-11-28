@@ -239,6 +239,36 @@ describe('LiveMonitoringPage and hidden Sensors', { timeout: 30_000 }, () => {
     await waitFor(() => expect(modalDrawn()).toContain('RMS A Target'));
   });
 
+  it('in the large window Left / Right change the aggregation - also with the Target and tolerance switch focused, which they never press; Down keeps the choice on the next Sensor', async () => {
+    const HOURLY = { ...HOURLY_OFF, calculationEnabled: true };
+    mockApi([sensor(1, 'RMS A', true), sensor(2, 'RMS B', true)], [HOURLY, DAILY, { ...HOURLY, id: 40, sensorId: 2 }]);
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole('button', { name: 'Enlarge chart of RMS A' }));
+    await screen.findByRole('dialog', { hidden: true });
+    const dialog = () => screen.getByRole('dialog', { hidden: true });
+    const select = () => within(dialog()).getByRole('combobox', { name: 'Aggregation', hidden: true });
+    const toggle = () => within(dialog()).getByRole('button', { name: 'Target and tolerance', hidden: true });
+    await waitFor(() => expect(select()).toHaveDisplayValue('Raw readings'));
+
+    toggle().focus();
+    await user.keyboard('{ArrowRight}');
+    await waitFor(() => expect(select()).toHaveDisplayValue('1 hour · Average'));
+    await user.keyboard('{ArrowRight}');
+    await waitFor(() => expect(select()).toHaveDisplayValue('1 day · Average'));
+    await user.keyboard('{ArrowRight}'); // the last one: stays
+    expect(select()).toHaveDisplayValue('1 day · Average');
+    await user.keyboard('{ArrowLeft}');
+    await waitFor(() => expect(select()).toHaveDisplayValue('1 hour · Average'));
+    expect(toggle()).toHaveAttribute('aria-pressed', 'true');
+
+    // B has only the hourly level: with "1 hour" chosen it is kept on the next Sensor.
+    await user.keyboard('{ArrowDown}');
+    await waitFor(() => expect(within(dialog()).getByRole('heading', { name: 'RMS B', hidden: true })).toBeInTheDocument());
+    await waitFor(() => expect(select()).toHaveDisplayValue('1 hour · Average'));
+    expect(toggle()).toHaveAttribute('aria-pressed', 'true');
+  });
+
   async function openEnlarged() {
     const user = userEvent.setup();
     renderPage();

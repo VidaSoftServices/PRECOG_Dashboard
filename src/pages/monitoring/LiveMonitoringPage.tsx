@@ -321,7 +321,7 @@ function SensorLiveCard({
                   {/* The leftmost of the top right corner. */}
                   <TargetToleranceToggle checked={showTargetTolerance} onChange={onShowTargetToleranceChange} />
                   {/* Raw readings or one of the aggregation levels the Sensor has - only shown when there is a level. */}
-                  {levels.length > 0 && <AggregationSelect levels={levels} value={level?.key ?? ''} onChange={(key) => onLevelPreferenceChange(levels.find((l) => l.key === key) ?? 'raw')} rawCalculationOff={rawOff} />}
+                  {levels.length > 0 && <AggregationSelect levels={levels} value={level?.key ?? ''} onChange={(key) => onLevelPreferenceChange(levels.find((l) => l.key === key) ?? 'raw')} rawCalculationOff={rawOff} arrowKeys />}
                   {/* The same one-off refresh as the card's icon, so the enlarged chart can be refreshed without closing it. */}
                   <Button
                     appearance="subtle"

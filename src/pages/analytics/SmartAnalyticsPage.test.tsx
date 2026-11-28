@@ -346,6 +346,91 @@ describe('SmartAnalyticsPage and hidden Sensors', { timeout: 40_000 }, () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Target and tolerance', hidden: true })).toHaveAttribute('aria-pressed', 'false'));
   });
 
+  it('in the large window Down / Up keep the chosen aggregation like Live Monitoring: a Sensor without that very level gets its closest one, a Sensor without any level the raw readings, and the choice comes back', async () => {
+    aggregation = {
+      policies: [
+        { id: 7, sensorId: 1, sourceDataKey: 'Actual', timeScale: 'Days', aggregationFunction: 'AVG', enabled: true },
+        { id: 8, sensorId: 2, sourceDataKey: 'Actual', timeScale: 'Days', aggregationFunction: 'P95', enabled: true },
+        { id: 9, sensorId: 2, sourceDataKey: 'Actual', timeScale: 'Weeks', aggregationFunction: 'P95', enabled: true },
+      ],
+      values: [{ bucketStart: '2026-10-20T22:00:00Z', bucketEnd: '2026-10-21T22:00:00Z', value: 3.5, sampleCount: 100, calculatedAt: '2026-10-21T10:00:00Z' }],
+    };
+    mockApi({ 4: [sensor(1, 'RMS A', true), sensor(2, 'RMS B', true), sensor(3, 'RMS C', true)] });
+    const user = userEvent.setup();
+    renderPage('/analytics?deviceId=4');
+    await user.selectOptions(await screen.findByRole('combobox', { name: 'Aggregation' }), '1 day · Average');
+    await waitFor(() => expect(lastDrawn()).toContain('RMS A · 1 day · Average'));
+
+    await user.click(screen.getByRole('button', { name: /Enlarge chart/ }));
+    await screen.findByRole('dialog', { hidden: true }, { timeout: 8000 });
+    const dialog = () => screen.getByRole('dialog', { hidden: true });
+    const select = () => within(dialog()).getByRole('combobox', { name: 'Aggregation', hidden: true });
+    within(dialog()).getAllByRole('button', { name: 'Close', hidden: true }).at(-1)!.focus();
+    expect(select()).toHaveDisplayValue('1 day · Average');
+
+    // B has no "1 day · Average" but a "1 day · 95th percentile" (the same bucket length): that one is chosen, not the raw readings.
+    await user.keyboard('{ArrowDown}');
+    await waitFor(() => expect(screen.getByRole('radio', { name: /RMS B/, hidden: true })).toBeChecked(), { timeout: 8000 });
+    await waitFor(() => expect(select()).toHaveDisplayValue('1 day · 95th percentile'));
+    await waitFor(() => expect(lastDrawn()).toContain('RMS B · 1 day · 95th percentile'));
+
+    // C has no level at all: its raw readings (there is no aggregation to choose).
+    await user.keyboard('{ArrowDown}');
+    await waitFor(() => expect(screen.getByRole('radio', { name: /RMS C/, hidden: true })).toBeChecked(), { timeout: 8000 });
+    await waitFor(() => expect(lastDrawn()).toContain('RMS C'));
+    expect(within(dialog()).queryByRole('combobox', { name: 'Aggregation', hidden: true })).not.toBeInTheDocument();
+
+    // Back up: B again with its closest level, then A with the very level that was chosen.
+    await user.keyboard('{ArrowUp}');
+    await waitFor(() => expect(select()).toHaveDisplayValue('1 day · 95th percentile'));
+    await user.keyboard('{ArrowUp}');
+    await waitFor(() => expect(screen.getByRole('radio', { name: /RMS A/, hidden: true })).toBeChecked(), { timeout: 8000 });
+    await waitFor(() => expect(select()).toHaveDisplayValue('1 day · Average'));
+    await waitFor(() => expect(lastDrawn()).toContain('RMS A · 1 day · Average'));
+  });
+
+  it('in the large window Left / Right change the aggregation - also with the Target and tolerance switch focused, which they never press', async () => {
+    aggregation = {
+      policies: [
+        { id: 7, sensorId: 1, sourceDataKey: 'Actual', timeScale: 'Hours', aggregationFunction: 'AVG', enabled: true },
+        { id: 8, sensorId: 1, sourceDataKey: 'Actual', timeScale: 'Days', aggregationFunction: 'AVG', enabled: true },
+      ],
+      values: [{ bucketStart: '2026-10-20T22:00:00Z', bucketEnd: '2026-10-21T22:00:00Z', value: 3.5, sampleCount: 100, calculatedAt: '2026-10-21T10:00:00Z' }],
+    };
+    mockApi({ 4: [sensor(1, 'RMS A', true), sensor(2, 'RMS B', true)] });
+    const user = userEvent.setup();
+    renderPage('/analytics?deviceId=4');
+    await screen.findByRole('combobox', { name: 'Aggregation' });
+
+    await user.click(screen.getByRole('button', { name: /Enlarge chart/ }));
+    await screen.findByRole('dialog', { hidden: true }, { timeout: 8000 });
+    const dialog = () => screen.getByRole('dialog', { hidden: true });
+    const select = () => within(dialog()).getByRole('combobox', { name: 'Aggregation', hidden: true });
+    const toggle = () => within(dialog()).getByRole('button', { name: 'Target and tolerance', hidden: true });
+    expect(select()).toHaveDisplayValue('Raw readings');
+
+    toggle().focus(); // where the window puts the focus first: the leftmost button
+    await user.keyboard('{ArrowRight}');
+    await waitFor(() => expect(select()).toHaveDisplayValue('1 hour · Average'));
+    await user.keyboard('{ArrowRight}');
+    await waitFor(() => expect(select()).toHaveDisplayValue('1 day · Average'));
+    await user.keyboard('{ArrowRight}'); // the last one: stays
+    expect(select()).toHaveDisplayValue('1 day · Average');
+    await user.keyboard('{ArrowLeft}');
+    await waitFor(() => expect(select()).toHaveDisplayValue('1 hour · Average'));
+    await user.keyboard('{ArrowLeft}{ArrowLeft}'); // the first one: stays
+    await waitFor(() => expect(select()).toHaveDisplayValue('Raw readings'));
+    expect(toggle()).toHaveAttribute('aria-pressed', 'true'); // never pressed by an arrow
+
+    // The same with the select itself focused (one step per key, not two).
+    select().focus();
+    await user.keyboard('{ArrowRight}');
+    await waitFor(() => expect(select()).toHaveDisplayValue('1 hour · Average'));
+    // And Up / Down still change the Sensor from there.
+    await user.keyboard('{ArrowDown}');
+    await waitFor(() => expect(screen.getByRole('radio', { name: /RMS B/, hidden: true })).toBeChecked(), { timeout: 8000 });
+  });
+
   it('offers the aggregation levels of the Device right after the Device name; picking one draws the aggregated buckets of the chosen Sensor', async () => {
     aggregation = {
       policies: [

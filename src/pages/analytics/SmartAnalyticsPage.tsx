@@ -41,7 +41,7 @@ import { findSameSensor } from '@/lib/sensorLink';
 import { useDeviceAggregationPolicies } from '@/api/hooks/deviceConfiguration';
 import { useAggregatedPoints } from '@/api/hooks/aggregatedPoints';
 import { AggregationSelect } from '@/components/AggregationSelect';
-import { aggregatedRange, levelOfSensorByKey, levelsOfSensor, levelsOfSensors, MIN_AGGREGATED_BUCKETS as MIN_BUCKETS_SHOWN, pickLevel, type LevelPolicy } from '@/lib/aggregationLevels';
+import { aggregatedRange, levelOfSensorByKey, levelsOfSensor, levelsOfSensors, MIN_AGGREGATED_BUCKETS as MIN_BUCKETS_SHOWN, pickLevel, type LevelPolicy, type LevelPreference } from '@/lib/aggregationLevels';
 import { toApiIso, formatDateTime, parseApiDate } from '@/lib/dateTime';
 import { useAuth } from '@/auth/AuthContext';
 import { useBreakpoint } from '@/lib/useMediaQuery';
@@ -324,7 +324,7 @@ function SensorAnalytics({
               // Up / Down: the previous / next Sensor of the list (one Sensor on the chart; in Multi Sensor mode with several chosen the arrows do nothing).
               onStep={effectiveSelection.length === 1 ? stepSensor : undefined}
               // The aggregation can also be changed in the large window, at its top right.
-              titleAction={levelsAvailable.length > 0 ? <AggregationSelect levels={levelsAvailable} value={levelKey} onChange={onLevelKeyChange} rawCalculationOff={allRawOff(sensors, effectiveSelection)} /> : undefined}
+              titleAction={levelsAvailable.length > 0 ? <AggregationSelect levels={levelsAvailable} value={levelKey} onChange={onLevelKeyChange} rawCalculationOff={allRawOff(sensors, effectiveSelection)} arrowKeys /> : undefined}
               title={series.map((s) => s.label).join(' · ') || t('Telemetry')}
               series={series}
               describedSensors={describedSensors}
@@ -696,8 +696,10 @@ export function SmartAnalyticsPage() {
 
   const devicesQuery = useDevices();
   const devices = devicesQuery.data ?? [];
-  // The aggregation chosen for the analysis ('' = the raw readings), picked right after the Device when it has any.
-  const [levelKey, setLevelKey] = useState('');
+  // The aggregation chosen for the analysis (a level's key and bucket length; undefined = the raw readings), picked right after the Device when it has any. Kept like on
+  // Live Monitoring: stepping to a Sensor that lacks that very level (Up / Down in the large window) uses its CLOSEST level instead of dropping to the raw readings,
+  // and the choice itself stays, so the next Sensor that has it shows it again.
+  const [levelChoice, setLevelChoice] = useState<(LevelPreference & { deviceId: number | undefined }) | undefined>(undefined);
 
   // Device A is the Device chosen on any page (it stays chosen while moving between menu items).
   const [effectiveA, setDeviceIdA] = useDeviceSelection(devicesQuery.data);
@@ -719,8 +721,18 @@ export function SmartAnalyticsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- toolbarSelectionKey stands for the chosen Sensors
     [levelPoliciesQuery.data, toolbarSelectionKey],
   );
-  // A level the (new) Device does not have falls back to the raw readings.
-  const effectiveLevelKey = toolbarLevels.some((l) => l.key === levelKey) ? levelKey : '';
+  // The level in use: the chosen one, else (on the same Device) the closest of the chosen Sensors' levels; none of them (a new Device without that very level, or Sensors
+  // without any level) = the raw readings.
+  const levelUsed = levelChoice
+    ? levelChoice.deviceId === effectiveA
+      ? pickLevel(toolbarLevels, levelChoice)
+      : toolbarLevels.find((l) => l.key === levelChoice.key)
+    : undefined;
+  const effectiveLevelKey = levelUsed?.key ?? '';
+  const chooseLevel = (key: string) => {
+    const level = toolbarLevels.find((l) => l.key === key);
+    setLevelChoice(level ? { deviceId: effectiveA, key: level.key, bucketMs: level.bucketMs } : undefined);
+  };
 
   const validationMessage = range.start >= range.end ? 'Start must be before end.' : undefined;
 
@@ -755,7 +767,7 @@ export function SmartAnalyticsPage() {
         {mode !== 'compare' && toolbarLevels.length > 0 && (
           <div className={styles.column}>
             <Text size={200}>{t('Aggregation')}</Text>
-            <AggregationSelect levels={toolbarLevels} value={effectiveLevelKey} onChange={setLevelKey} rawCalculationOff={allRawOff(shownSensors, toolbarSelection)} />
+            <AggregationSelect levels={toolbarLevels} value={effectiveLevelKey} onChange={chooseLevel} rawCalculationOff={allRawOff(shownSensors, toolbarSelection)} />
           </div>
         )}
 
@@ -786,7 +798,7 @@ export function SmartAnalyticsPage() {
       )}
 
       {effectiveA !== undefined && !validationMessage && mode !== 'compare' && (
-        <SensorAnalytics deviceId={effectiveA} start={range.start} end={range.end} multi={mode === 'multi'} levelKey={effectiveLevelKey} levelPolicies={levelPoliciesQuery.data} onLevelKeyChange={setLevelKey} selectedSensorIds={selectedSensorIds} setSelectedSensorIds={setSelectedSensorIds} showTargetTolerance={showTargetTolerance} onShowTargetToleranceChange={setShowTargetTolerance} />
+        <SensorAnalytics deviceId={effectiveA} start={range.start} end={range.end} multi={mode === 'multi'} levelKey={effectiveLevelKey} levelPolicies={levelPoliciesQuery.data} onLevelKeyChange={chooseLevel} selectedSensorIds={selectedSensorIds} setSelectedSensorIds={setSelectedSensorIds} showTargetTolerance={showTargetTolerance} onShowTargetToleranceChange={setShowTargetTolerance} />
       )}
 
       {effectiveA !== undefined && deviceIdB !== undefined && !validationMessage && mode === 'compare' && (
