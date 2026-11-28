@@ -287,5 +287,10 @@ export const HU_DEVICES: Record<string, string> = {
     'A nyers eredmények törölve (a nyers számítás ki van kapcsolva)',
   'Show calculated level': 'A számolt szint mutatása',
   'Highlight anomalies': 'Anomáliák kiemelése',
+  'Looking for anomalies…': 'Anomáliák keresése…',
+  'Showing {0}–{1} of {2} Sensors with an anomaly (out of {3})': '{2} anomáliát mutató mutatóból a(z) {0}–{1}. látszik ({3} mutatóból)',
+  '"Highlight anomalies" lists only the Sensors whose chart has an anomaly marker; every Sensor of the filter is checked every 30 seconds.': 'Az „Anomáliák kiemelése” csak azokat a mutatókat sorolja fel, amelyek diagramján anomáliajelölő látszik; a szűrő minden mutatóját 30 másodpercenként ellenőrzi.',
+  'No Sensor shows an anomaly right now': 'Jelenleg egyik mutató sem mutat anomáliát',
+  'Turn "Highlight anomalies" off to see every Sensor.': 'Az összes mutató megtekintéséhez kapcsold ki az „Anomáliák kiemelése” kapcsolót.',
   'Anomaly: {0}': 'Anomália: {0}',
 };

@@ -28,6 +28,18 @@ export function bucketToPoint(sensorId: number, bucket: AggregatedValueDto): Tel
   };
 }
 
+/**
+ * The newest `count` buckets WITH a value, and what lies between them (a bucket without a value is a gap in the line): the same values the API's "recent
+ * anomalies" counts, so a level it reports as anomalous shows its marker on the chart.
+ */
+export function newestWithValues(points: readonly TelemetryPoint[], count: number): TelemetryPoint[] {
+  let found = 0;
+  for (let i = points.length - 1; i >= 0; i--) {
+    if (points[i]!.actual !== null && points[i]!.actual !== undefined && ++found === count) return points.slice(i);
+  }
+  return [...points];
+}
+
 export interface AggregatedPointsArgs {
   deviceId: number | undefined;
   sensorId: number | undefined;
@@ -48,8 +60,8 @@ export function useAggregatedPoints({ deviceId, sensorId, policyId, newest, rang
     queryKey: ['aggregated-points', deviceId ?? -1, sensorId ?? -1, policyId ?? -1, newest ? `newest-${newest.count}` : (range?.startDate ?? ''), range?.endDate ?? ''] as const,
     queryFn: async ({ signal }): Promise<TelemetryPoint[]> => {
       const to = range ? new Date(range.endDate) : new Date();
-      // A little more than count x length, so a gap at the start does not cost the oldest bucket.
-      const from = range ? new Date(range.startDate) : new Date(to.getTime() - Math.ceil(newest!.count * 1.1) * newest!.bucketMs);
+      // More than count x length, so a gap does not cost the oldest bucket - and at least as far back as the API's "recent anomalies" looks (count + 2 of the longest bucket).
+      const from = range ? new Date(range.startDate) : new Date(to.getTime() - Math.ceil(newest!.count * 1.2) * newest!.bucketMs);
       const rows = unwrap(
         await apiClient.GET('/api/Devices/{deviceId}/Sensors/{sensorId}/AggregationPolicies/{policyId}/Values', {
           params: { path: { deviceId: deviceId!, sensorId: sensorId!, policyId: policyId! }, query: { from: from.toISOString(), to: to.toISOString(), take: MAX_BUCKETS } },
@@ -57,7 +69,7 @@ export function useAggregatedPoints({ deviceId, sensorId, policyId, newest, rang
         }),
       );
       const points = rows.map((r) => bucketToPoint(sensorId!, r));
-      return newest ? points.slice(-newest.count) : points;
+      return newest ? newestWithValues(points, newest.count) : points;
     },
     enabled: enabled && deviceId !== undefined && sensorId !== undefined && policyId !== undefined,
     refetchInterval: refetchMs,

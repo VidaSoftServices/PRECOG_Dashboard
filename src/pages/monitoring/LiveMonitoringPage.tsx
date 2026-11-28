@@ -37,13 +37,14 @@ import { useDevices, useDevice } from '@/api/hooks/devices';
 import { useSensors } from '@/api/hooks/sensors';
 import { useDeviceAggregationPolicies } from '@/api/hooks/deviceConfiguration';
 import { useAggregatedPoints } from '@/api/hooks/aggregatedPoints';
-import { useRecentLevelAnomalies } from '@/api/hooks/recentAnomalies';
+import { useAnomalyScan, CARD_VALUES } from '@/api/hooks/recentAnomalies';
 import { AggregationSelect } from '@/components/AggregationSelect';
 import { levelsOfSensor, pickLevel, type LevelPreference } from '@/lib/aggregationLevels';
-import { useTelemetryTrailingPeriods, useTelemetryTrailingWithLimits, familyFor, isCurveFamily, type TelemetryPoint } from '@/api/hooks/telemetry';
+import { useTelemetryTrailingPeriods, useTelemetryTrailingWithLimits, useTelemetryTrailingCaches, familyFor, isCurveFamily, type TelemetryPoint } from '@/api/hooks/telemetry';
 import { useDeviceSelection } from '@/lib/selectedDevice';
 import { filterSensors } from '@/lib/sensorFilter';
 import { formatReading, fullReading } from '@/lib/formatReading';
+import { hasVisibleAnomaly } from '@/lib/anomaly';
 import { splitShownSensors } from '@/lib/sensorVisibility';
 import { usePageVisible } from '@/lib/usePageVisible';
 import { formatRelative, formatDateTime, freshnessOf } from '@/lib/dateTime';
@@ -194,8 +195,8 @@ function SensorLiveCard({
   // calculated level" is on (one request per Device, shared by every card). A level the Sensor lacks falls back to the raw readings.
   const rawOff = sensor.processingEnabled === false;
   const wantsCalculatedLevel = showCalculatedLevel && rawOff && !curveFamily;
-  // An anomaly among the card's raw readings (the newest 20 the card holds).
-  const rawAnomaly = highlightAnomalies && (trailing.data ?? []).some((point) => (point.anomaly ?? 0) > 0 || (point.anomalyAbove ?? 0) > 0 || (point.anomalyBelow ?? 0) > 0);
+  // An anomaly marker on the chart of the card's raw readings (the newest 20 the card holds).
+  const rawAnomaly = highlightAnomalies && hasVisibleAnomaly(trailing.data);
   const policies = useDeviceAggregationPolicies(deviceId, (enlarged && !curveFamily) || wantsCalculatedLevel || (highlightAnomalies && !curveFamily));
   const levels = levelsOfSensor(policies.data, sensor.id);
   // "Highlight anomalies": the first level with an anomaly - the raw readings, else the shortest aggregation level that has one.
@@ -430,9 +431,35 @@ export function LiveMonitoringPage() {
   // that involves it still shows it).
   const { shown: shownSensors, hiddenCount } = useMemo(() => splitShownSensors(sensorsQuery.data), [sensorsQuery.data]);
   const filtered = useMemo(() => filterSensors(shownSensors, filter), [shownSensors, filter]);
-  const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
+
+  // "Highlight anomalies": only the Sensors whose chart shows an anomaly marker are listed, so every Sensor of the filter is checked (a curve Sensor has no
+  // chart). The raw markers are judged from the readings the cards hold, live; the levels' come from the scan.
+  const anomalyCandidates = useMemo<LiveSensor[]>(() => {
+    if (!highlightAnomalies || !applicationMode) return [];
+    return filtered.map((sensor) => ({ id: sensor.id!, family: familyFor(applicationMode, sensor.direction) })).filter((s) => !isCurveFamily(s.family));
+  }, [highlightAnomalies, applicationMode, filtered]);
+  const anomalyScan = useAnomalyScan(selectedId, anomalyCandidates, highlightAnomalies, effectiveLive ? 30_000 : undefined);
+  const candidateReadings = useTelemetryTrailingCaches(selectedId, anomalyCandidates, CARD_VALUES);
+  const levelPolicies = useDeviceAggregationPolicies(selectedId, highlightAnomalies);
+  const anomalousSensorIds = useMemo(() => {
+    const ids = new Set<number>();
+    anomalyCandidates.forEach((candidate, i) => {
+      if (hasVisibleAnomaly(candidateReadings[i])) ids.add(candidate.id);
+    });
+    for (const found of anomalyScan.data ?? []) {
+      if (levelsOfSensor(levelPolicies.data, found.sensorId).some((level) => level.policyId === found.policyId)) ids.add(found.sensorId);
+    }
+    return ids;
+  }, [anomalyCandidates, candidateReadings, anomalyScan.data, levelPolicies.data]);
+  const searchingAnomalies = highlightAnomalies && anomalyCandidates.length > 0 && (anomalyScan.data === undefined || levelPolicies.data === undefined);
+  // The Sensor whose large window is open stays listed while it is open, even when its anomaly has just left the chart.
+  const listed = useMemo(
+    () => (highlightAnomalies ? filtered.filter((s) => s.id === enlargedId || (!searchingAnomalies && anomalousSensorIds.has(s.id!))) : filtered),
+    [highlightAnomalies, filtered, enlargedId, searchingAnomalies, anomalousSensorIds],
+  );
+  const pageCount = Math.max(1, Math.ceil(listed.length / pageSize));
   const safePage = Math.min(page, pageCount - 1);
-  const shown = useMemo(() => filtered.slice(safePage * pageSize, safePage * pageSize + pageSize), [filtered, safePage, pageSize]);
+  const shown = useMemo(() => listed.slice(safePage * pageSize, safePage * pageSize + pageSize), [listed, safePage, pageSize]);
 
   // Only Sensors with a real trailing-periods concept belong in the refresh - a curve Sensor's card never fetches anything
   // (see SensorLiveCard), so including it would just waste a turn every sweep.
@@ -443,9 +470,8 @@ export function LiveMonitoringPage() {
       .filter((s) => !isCurveFamily(s.family));
   }, [shown, applicationMode]);
 
-  // Which levels of the Sensors on screen have an anomaly (one request for the page, only while the highlighting is on).
-  const recentAnomalies = useRecentLevelAnomalies(selectedId, liveSensors.map((s) => s.id), highlightAnomalies, effectiveLive ? 30_000 : undefined);
-  const anomalousPolicyIds = useMemo(() => (highlightAnomalies && recentAnomalies.data ? new Set(recentAnomalies.data.map((a) => a.policyId!)) : undefined), [highlightAnomalies, recentAnomalies.data]);
+  // Which levels have an anomaly: what a card without a raw marker shows (only while the highlighting is on).
+  const anomalousPolicyIds = useMemo(() => (highlightAnomalies && anomalyScan.data ? new Set(anomalyScan.data.map((a) => a.policyId)) : undefined), [highlightAnomalies, anomalyScan.data]);
 
   const schedule = useLiveMonitoringSchedule({
     active: effectiveLive && selectedId !== undefined,
@@ -457,7 +483,7 @@ export function LiveMonitoringPage() {
 
   useEffect(() => {
     setPage(0);
-  }, [filter, pageSize, selectedId]);
+  }, [filter, pageSize, selectedId, highlightAnomalies]);
   useEffect(() => {
     setEnlargedId(null);
   }, [selectedId]);
@@ -474,7 +500,7 @@ export function LiveMonitoringPage() {
 
   const refreshDisabled = schedule.cooldownUntil !== null || schedule.manualSensorIds.length > 0;
   const refreshing = schedule.manualSensorIds.length > 0;
-  const firstShown = filtered.length === 0 ? 0 : safePage * pageSize + 1;
+  const firstShown = listed.length === 0 ? 0 : safePage * pageSize + 1;
   const lastShown = safePage * pageSize + shown.length;
   const seconds = POLL_INTERVALS_MS.liveMonitoringCycle / 1000;
 
@@ -533,7 +559,13 @@ export function LiveMonitoringPage() {
           <div className={styles.pager}>
             <Button icon={<ChevronLeft24Regular />} aria-label={t('Previous page')} disabled={safePage === 0} onClick={() => setPage(safePage - 1)} />
             <Text role="status">
-              {filtered.length === 0 ? t('No Sensor matches the filter') : t('Showing {0}–{1} of {2} Sensors', firstShown, lastShown, filtered.length)}
+              {filtered.length === 0
+                ? t('No Sensor matches the filter')
+                : !highlightAnomalies
+                  ? t('Showing {0}–{1} of {2} Sensors', firstShown, lastShown, filtered.length)
+                  : searchingAnomalies
+                    ? t('Looking for anomalies…')
+                    : t('Showing {0}–{1} of {2} Sensors with an anomaly (out of {3})', firstShown, lastShown, listed.length, filtered.length)}
               {filter !== '' && t(' (filtered from {0})', shownSensors.length)}
               {hiddenCount > 0 && t(' - {0} hidden Sensor(s) not listed (Visible switch on the Device page)', hiddenCount)}
             </Text>
@@ -541,8 +573,11 @@ export function LiveMonitoringPage() {
           </div>
           <Button
             icon={refreshing ? <Spinner size="tiny" /> : <ArrowClockwise24Regular />}
-            onClick={() => schedule.refreshSensors(liveSensors.map((r) => r.id))}
-            disabled={refreshDisabled || liveSensors.length === 0}
+            onClick={() => {
+              schedule.refreshSensors(liveSensors.map((r) => r.id));
+              if (highlightAnomalies) void anomalyScan.refetch(); // also look for new anomalies in the Sensors not listed
+            }}
+            disabled={refreshDisabled || (liveSensors.length === 0 && !highlightAnomalies)}
           >
             {refreshing ? t('Refreshing…') : t('Refresh shown')}
           </Button>
@@ -555,7 +590,8 @@ export function LiveMonitoringPage() {
         shownSensors.length > 0 && (
           <Text size={200} className={styles.explanation}>
             {t('Only the Sensors shown here are refreshed automatically - all of them together, in one request every')}{' '}{seconds} s
-            {schedule.lastTickAt && t(' (last request {0})', formatRelative(schedule.lastTickAt))}{t('. The circular arrow on a card refreshes just that Sensor now; "Refresh shown" refreshes all of them now.')}</Text>
+            {schedule.lastTickAt && t(' (last request {0})', formatRelative(schedule.lastTickAt))}{t('. The circular arrow on a card refreshes just that Sensor now; "Refresh shown" refreshes all of them now.')}
+            {highlightAnomalies && ` ${t('"Highlight anomalies" lists only the Sensors whose chart has an anomaly marker; every Sensor of the filter is checked every 30 seconds.')}`}</Text>
         )
       )}
 
@@ -570,6 +606,11 @@ export function LiveMonitoringPage() {
         />
       )}
 
+      {searchingAnomalies && !anomalyScan.isError && <LoadingState label={t('Looking for anomalies…')} />}
+      {highlightAnomalies && anomalyScan.isError && <ErrorState error={anomalyScan.error} onRetry={() => void anomalyScan.refetch()} />}
+      {highlightAnomalies && !searchingAnomalies && filtered.length > 0 && listed.length === 0 && (
+        <EmptyState title={t('No Sensor shows an anomaly right now')} description={t('Turn "Highlight anomalies" off to see every Sensor.')} />
+      )}
       {deviceQuery.data && sensorsQuery.data && shownSensors.length > 0 && (
         <div className={styles.grid}>
           {shown.map((sensor) => (

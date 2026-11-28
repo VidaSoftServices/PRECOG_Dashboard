@@ -1,4 +1,4 @@
-import { useQuery, type QueryClient } from '@tanstack/react-query';
+import { useQuery, type QueryClient, useQueries } from '@tanstack/react-query';
 import { apiClient, isAbort, unwrap } from '@/api/client';
 import { queryKeys } from '@/api/queryKeys';
 import type { components } from '@/api/schema.generated';
@@ -182,6 +182,25 @@ export function useTelemetryTrailingPeriods({ family, deviceId, sensorId, period
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
     retry: false,
+  });
+}
+
+/**
+ * The readings the cards of several Sensors hold (the same queries as `useTelemetryTrailingPeriods`): subscribes only, never fetches. One entry per Sensor,
+ * in the given order; undefined = nothing read yet.
+ */
+export function useTelemetryTrailingCaches(deviceId: number | undefined, sensors: readonly TrailingBatchSensor[], periods: number): (TelemetryPoint[] | undefined)[] {
+  return useQueries({
+    queries: sensors.map((s) => ({
+      queryKey: queryKeys.telemetryTrailing(s.family, deviceId ?? -1, s.id, periods),
+      queryFn: ({ signal }: { signal: AbortSignal }) => fetchTelemetryTrailingPeriods({ family: s.family, deviceId, sensorId: s.id, periods }, signal),
+      enabled: false,
+      refetchInterval: false as const,
+      refetchOnWindowFocus: false,
+      refetchOnReconnect: false,
+      retry: false,
+    })),
+    combine: (results) => results.map((r) => r.data),
   });
 }
 

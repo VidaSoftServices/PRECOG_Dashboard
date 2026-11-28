@@ -21,6 +21,7 @@ import type { TelemetryPoint } from '@/api/hooks/telemetry';
 import { seriesPalette, seriesDashPatterns, anomalyColors } from './palette';
 import { formatDateTime, formatShortDateTime, formatTime } from '@/lib/dateTime';
 import { formatReading, tooltipValue } from '@/lib/formatReading';
+import { anomalyLevelOf } from '@/lib/anomaly';
 import { seriesAverage } from '@/lib/seriesAverage';
 import { plainLegendName, plainTooltipName } from './seriesNames';
 import { useT } from '@/lib/language';
@@ -343,12 +344,8 @@ function isInsideLegend(chart: ChartJS, x: number | null, y: number | null): boo
 /** Above this many points a series is drawn as a plain line (markers only for anomalous points) and without animation. */
 const MANY_POINTS = 1500;
 
-function anomalyLevel(point: TelemetryPoint): number {
-  return point.anomaly ?? Math.max(point.anomalyAbove ?? 0, point.anomalyBelow ?? 0);
-}
-
 function anomalyPointColor(point: TelemetryPoint, base: string): string {
-  const level = anomalyLevel(point);
+  const level = anomalyLevelOf(point);
   if (level >= 2) return anomalyColors.critical;
   if (level === 1) return anomalyColors.warning;
   return base;
@@ -438,7 +435,7 @@ export function TelemetryChart({
         tension: manyPoints ? 0 : 0.2,
         // A long range (a day of 5-second readings is ~17,000 points) is drawn as a line: markers only where a point is anomalous.
         // An anomalous point (warning yellow, critical red, see anomalyPointColor) has a marker at least twice as large as a normal one.
-        pointRadius: aligned.map((p) => (!p ? 0 : anomalyLevel(p) > 0 ? ANOMALY_POINT_RADIUS : manyPoints ? 0 : POINT_RADIUS)),
+        pointRadius: aligned.map((p) => (!p ? 0 : anomalyLevelOf(p) > 0 ? ANOMALY_POINT_RADIUS : manyPoints ? 0 : POINT_RADIUS)),
         ...(emphasizeHover ? { pointHoverRadius: POINT_RADIUS * 5, pointHoverBorderWidth: 2 } : {}),
         pointBackgroundColor: aligned.map((p) => (p ? anomalyPointColor(p, color) : color)),
         borderWidth: 2,

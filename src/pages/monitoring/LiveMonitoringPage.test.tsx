@@ -23,6 +23,8 @@ vi.mock('react-chartjs-2', () => ({
 let reference: 'full' | 'targetOnly' | 'none' = 'full';
 /** The newest reading the mock returns for every Sensor. */
 let newestValue = 1.8;
+/** Extra fields of a Sensor's newest raw reading (its anomaly marker), per Sensor id. */
+const newestExtra = new Map<number, Record<string, unknown>>();
 
 const DEVICE = { id: 4, deviceName: 'Fan 1', externalDeviceId: 'fan1', applicationMode: 'continuous', enabled: true };
 const sensor = (id: number, name: string, visible?: boolean) => ({
@@ -46,7 +48,7 @@ function mockApi(sensors: unknown[], policies: unknown[] = [], anomalies: unknow
       ...(reference === 'none' ? {} : { target: 2, tolerance: 0.05 }),
       ...(reference === 'full' && withLimits ? { upperControlLimit3S: 1.99, upperControlLimit2S: 1.9, lowerControlLimit2S: 1.55, lowerControlLimit3S: 1.47 } : {}),
     });
-    const newestFirst = (sensorId: number, withLimits = false) => [reading(sensorId, 2, '2026-10-21T10:00:05Z', newestValue, withLimits), reading(sensorId, 1, '2026-10-21T10:00:00Z', 1.7, withLimits)];
+    const newestFirst = (sensorId: number, withLimits = false) => [{ ...reading(sensorId, 2, '2026-10-21T10:00:05Z', newestValue, withLimits), ...newestExtra.get(sensorId) }, reading(sensorId, 1, '2026-10-21T10:00:00Z', 1.7, withLimits)];
     const body =
       path === '/api/Devices' ? [DEVICE]
       : path === '/api/Devices/4' ? DEVICE
@@ -299,6 +301,78 @@ describe('LiveMonitoringPage and hidden Sensors', { timeout: 30_000 }, () => {
       expect(await screen.findByText('0.00041')).toHaveAttribute('title', '0.000412345');
     } finally {
       newestValue = 1.8;
+    }
+  });
+
+  const switchOn = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(screen.getByRole('switch', { name: 'Highlight anomalies' }));
+  };
+  const listedCards = () => screen.queryAllByRole('button', { name: /^Enlarge chart of / }).map((b) => b.getAttribute('aria-label')!.replace('Enlarge chart of ', ''));
+
+  it('"Highlight anomalies" lists only the Sensors whose chart shows an anomaly marker - from the raw readings or from an aggregation level', async () => {
+    newestExtra.set(1, { anomaly: 1 });
+    newestExtra.set(4, { anomaly: 0, anomalyAbove: 2 }); // the chart marks a reading by "anomaly" when it has one: no marker
+    newestExtra.set(5, { anomaly: 2, actual: null }); // a reading without a value is not drawn: no marker
+    try {
+      mockApi(
+        [sensor(1, 'RMS A', true), sensor(2, 'RMS B', true), sensor(3, 'RMS C', true), sensor(4, 'RMS D', true), sensor(5, 'RMS E', true)],
+        [{ ...DAILY, id: 40, sensorId: 2 }],
+        [{ sensorId: 2, policyId: 40, newestAnomalousBucketStart: '2026-10-20T22:00:00Z' }],
+      );
+      const user = userEvent.setup();
+      renderPage();
+      await waitFor(() => expect(listedCards()).toEqual(['RMS A', 'RMS B', 'RMS C', 'RMS D', 'RMS E']));
+
+      await switchOn(user);
+      await waitFor(() => expect(listedCards()).toEqual(['RMS A', 'RMS B']));
+      expect(screen.getByRole('status')).toHaveTextContent('Showing 1–2 of 2 Sensors with an anomaly (out of 5)');
+      expect(screen.getByText('Anomaly: Raw readings')).toBeInTheDocument();
+      expect(screen.getByText('Anomaly: 1 day · Average')).toBeInTheDocument();
+
+      await switchOn(user); // off again: every Sensor
+      await waitFor(() => expect(listedCards()).toEqual(['RMS A', 'RMS B', 'RMS C', 'RMS D', 'RMS E']));
+    } finally {
+      newestExtra.clear();
+    }
+  });
+
+  it('"Highlight anomalies" searches every Sensor of the filter, not only the page shown', async () => {
+    newestExtra.set(12, { anomaly: 2 });
+    try {
+      mockApi(Array.from({ length: 12 }, (_, i) => sensor(i + 1, `S${String(i + 1).padStart(2, '0')}`, true)));
+      const user = userEvent.setup();
+      renderPage();
+      await waitFor(() => expect(listedCards()).toHaveLength(10)); // the first page
+      expect(listedCards()).not.toContain('S12');
+
+      await switchOn(user);
+      await waitFor(() => expect(listedCards()).toEqual(['S12']));
+      expect(screen.getByRole('status')).toHaveTextContent('Showing 1–1 of 1 Sensors with an anomaly (out of 12)');
+    } finally {
+      newestExtra.clear();
+    }
+  });
+
+  it('"Highlight anomalies" says so when no Sensor has one, and a card leaves the list when its marker leaves the chart', async () => {
+    mockApi([sensor(1, 'RMS A', true), sensor(2, 'RMS B', true)]);
+    const user = userEvent.setup();
+    renderPage();
+    await waitFor(() => expect(listedCards()).toHaveLength(2));
+    await switchOn(user);
+    expect(await screen.findByText('No Sensor shows an anomaly right now')).toBeInTheDocument();
+    expect(listedCards()).toEqual([]);
+
+    // an anomaly appears: "Refresh shown" looks again
+    newestExtra.set(2, { anomaly: 1 });
+    try {
+      await user.click(screen.getByRole('button', { name: 'Refresh shown' }));
+      await waitFor(() => expect(listedCards()).toEqual(['RMS B']));
+      newestExtra.clear(); // ... and leaves the newest readings again
+      await user.click(screen.getByRole('button', { name: 'Refresh shown' }));
+      await waitFor(() => expect(listedCards()).toEqual([]));
+      expect(screen.getByText('No Sensor shows an anomaly right now')).toBeInTheDocument();
+    } finally {
+      newestExtra.clear();
     }
   });
 
