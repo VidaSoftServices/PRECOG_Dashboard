@@ -127,3 +127,7 @@ Under "Telemetry" the Issue detail page always writes **Aggregation shown: ...**
 ## Automatic grouping of aggregation levels (2026-11-27)
 
 The API groups the earlier, not yet reviewed Issues of a Sensor's lower aggregation levels under the Issue of a higher level (see the API's `aggregation.md`, "The highest level wins"). The list shows the one canonical Issue; its detail page shows the group, where an Admin can ungroup a member. No Dashboard change.
+
+**The "Target and tolerance" switch in every large chart window (2026-11-28).** The same one-button switch as on the Smart Analytics toolbar (`TargetToleranceToggle`, `src/components/charts/`: eye icon, a Tab stop, Enter / Space press it) sits at the top right of the large window, in the title row, as the LEFTMOST of the buttons there (before the aggregation select, the refresh button and the close button). On by default. It hides / shows the Target and Tolerance lines of the chart in the window. The arrow keys do nothing to it: Up / Down keep moving to the previous / next Sensor (also with the switch focused) and Left / Right are not used; the state is kept by the page, so it stays while the arrow keys change the Sensor.
+
+- Issue detail: the chart's window has the switch too (the Issue chart keeps the state itself, `EnlargeableTelemetryChart` without `onShowTargetToleranceChange`: it then applies to the Issue chart on the page as well). Test: `IssueDetailPage.test.tsx` ("the large window has the Target and tolerance switch at its top right ...").

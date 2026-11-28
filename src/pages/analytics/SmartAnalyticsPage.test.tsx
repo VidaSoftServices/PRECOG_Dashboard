@@ -300,6 +300,52 @@ describe('SmartAnalyticsPage and hidden Sensors', { timeout: 40_000 }, () => {
     expect(lastDrawn()).toContain(`${L} UCL3`);
   });
 
+  it('the Target and tolerance switch is also at the top right of the enlarged window: it hides the lines there and on the page, stays while the arrow keys change the Sensor, and the arrows do not press it', async () => {
+    aggregation = {
+      policies: [{ id: 8, sensorId: 1, sourceDataKey: 'Actual', timeScale: 'Days', aggregationFunction: 'AVG', enabled: true }],
+      values: [{ bucketStart: '2026-10-20T22:00:00Z', bucketEnd: '2026-10-21T22:00:00Z', value: 3.5, sampleCount: 100, calculatedAt: '2026-10-21T10:00:00Z', target: 4, tolerance: 0.5, upperControlLimit3S: 6, upperControlLimit2S: 5, lowerControlLimit2S: 2, lowerControlLimit3S: 1 }],
+    };
+    mockApi({ 4: [sensor(1, 'RMS A', true), sensor(2, 'RMS B', true)] });
+    const user = userEvent.setup();
+    renderPage('/analytics?deviceId=4');
+    await user.selectOptions(await screen.findByRole('combobox', { name: 'Aggregation' }), '1 day · Average');
+    const L = 'RMS A · 1 day · Average';
+    await waitFor(() => expect(lastDrawn()).toContain(`${L} Target`));
+
+    await user.click(screen.getByRole('button', { name: /Enlarge chart/ }));
+    const dialog = await screen.findByRole('dialog', { hidden: true }, { timeout: 8000 });
+    const modalToggle = () => within(screen.getByRole('dialog', { hidden: true })).getByRole('button', { name: 'Target and tolerance', hidden: true });
+    expect(modalToggle()).toHaveAttribute('aria-pressed', 'true');
+    // At the top right of the window: in the action slot of its title row, after the aggregation select.
+    expect(dialog.querySelector('.fui-DialogTitle__action')).toContainElement(modalToggle());
+    // The leftmost of the top right corner: before the aggregation select.
+    const select = within(dialog).getByRole('combobox', { name: 'Aggregation', hidden: true });
+    expect(modalToggle().compareDocumentPosition(select) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    await user.click(modalToggle());
+    expect(modalToggle()).toHaveAttribute('aria-pressed', 'false');
+    await waitFor(() => expect(lastDrawn()).not.toContain(`${L} Target`));
+    expect(lastDrawn()).toContain(`${L} UCL3`);
+
+    // Up / Down still change the Sensor with the switch focused - and the switch keeps its state. Left / Right do nothing.
+    modalToggle().focus();
+    await user.keyboard('{ArrowDown}');
+    await waitFor(() => expect(screen.getByRole('radio', { name: /RMS B/, hidden: true })).toBeChecked(), { timeout: 8000 });
+    expect(modalToggle()).toHaveAttribute('aria-pressed', 'false');
+    modalToggle().focus();
+    await user.keyboard('{ArrowLeft}{ArrowRight}');
+    expect(modalToggle()).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('radio', { name: /RMS B/, hidden: true })).toBeChecked();
+    await user.keyboard('{ArrowUp}');
+    await waitFor(() => expect(screen.getByRole('radio', { name: /RMS A/, hidden: true })).toBeChecked(), { timeout: 8000 });
+    expect(modalToggle()).toHaveAttribute('aria-pressed', 'false');
+
+    // Closed again: the page's own button shows the same state (one state for both).
+    await user.click(within(screen.getByRole('dialog', { hidden: true })).getAllByRole('button', { name: 'Close', hidden: true }).at(-1)!);
+    await waitFor(() => expect(screen.queryByRole('dialog', { hidden: true })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Target and tolerance', hidden: true })).toHaveAttribute('aria-pressed', 'false'));
+  });
+
   it('offers the aggregation levels of the Device right after the Device name; picking one draws the aggregated buckets of the chosen Sensor', async () => {
     aggregation = {
       policies: [

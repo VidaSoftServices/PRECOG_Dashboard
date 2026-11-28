@@ -194,6 +194,51 @@ describe('LiveMonitoringPage and hidden Sensors', { timeout: 30_000 }, () => {
     expect(screen.getAllByRole('dialog', { hidden: true })).toHaveLength(1); // one window at a time
   });
 
+  it('the "Target and tolerance" switch at the top right of the large window hides those lines, stays while the arrow keys move between Sensors, and the arrows do not press it; the cards are not affected', async () => {
+    mockApi([sensor(1, 'RMS A', true), sensor(2, 'RMS B', true)]);
+    const user = userEvent.setup();
+    // The chart of the large window: the last drawn one with more than a target line and the readings (the small cards draw at most two lines).
+    const modalDrawn = () => [...drawn.labels].reverse().find((labels) => labels.length > 2);
+    renderPage();
+    await user.click(await screen.findByRole('button', { name: 'Enlarge chart of RMS A' }));
+    const dialog = await screen.findByRole('dialog', { hidden: true });
+    const toggle = () => within(screen.getByRole('dialog', { hidden: true })).getByRole('button', { name: 'Target and tolerance', hidden: true });
+    expect(toggle()).toHaveAttribute('aria-pressed', 'true'); // on by default
+    expect(dialog.querySelector('.fui-DialogTitle__action')).toContainElement(toggle()); // the title row's action slot (top right), with the close button
+    await waitFor(() => expect(modalDrawn()).toContain('RMS A Target'));
+    // The leftmost of the top right corner: before the refresh button and the close button.
+    for (const name of [/^Refresh RMS A$/, 'Close']) {
+      const other = within(dialog).getAllByRole('button', { name, hidden: true }).at(0)!;
+      expect(toggle().compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+
+    await user.click(toggle());
+    expect(toggle()).toHaveAttribute('aria-pressed', 'false');
+    await waitFor(() => expect(modalDrawn()).toEqual(['RMS A', 'RMS A UCL3', 'RMS A UCL2', 'RMS A LCL2', 'RMS A LCL3']));
+    expect(drawn.labels.some((l) => l.join() === 'RMS B Target,RMS B')).toBe(true); // the small cards still draw their target
+
+    // Down moves to the next Sensor with the switch focused; the switch stays off there. Left / Right / Up do not press it.
+    toggle().focus();
+    await user.keyboard('{ArrowDown}');
+    await waitFor(() => expect(within(screen.getByRole('dialog', { hidden: true })).getByRole('heading', { name: 'RMS B', hidden: true })).toBeInTheDocument());
+    expect(toggle()).toHaveAttribute('aria-pressed', 'false');
+    await waitFor(() => expect(modalDrawn()).toEqual(['RMS B', 'RMS B UCL3', 'RMS B UCL2', 'RMS B LCL2', 'RMS B LCL3']));
+
+    toggle().focus();
+    await user.keyboard('{ArrowLeft}{ArrowRight}');
+    expect(toggle()).toHaveAttribute('aria-pressed', 'false');
+    expect(within(screen.getByRole('dialog', { hidden: true })).getByRole('heading', { name: 'RMS B', hidden: true })).toBeInTheDocument();
+    await user.keyboard('{ArrowUp}');
+    await waitFor(() => expect(within(screen.getByRole('dialog', { hidden: true })).getByRole('heading', { name: 'RMS A', hidden: true })).toBeInTheDocument());
+    expect(toggle()).toHaveAttribute('aria-pressed', 'false');
+
+    // Switched on again with Space (a Tab stop that a keyboard user can press).
+    toggle().focus();
+    await user.keyboard(' ');
+    expect(toggle()).toHaveAttribute('aria-pressed', 'true');
+    await waitFor(() => expect(modalDrawn()).toContain('RMS A Target'));
+  });
+
   async function openEnlarged() {
     const user = userEvent.setup();
     renderPage();

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -26,7 +26,7 @@ const ISSUE = {
 
 const requested: string[] = [];
 
-function mockApi(issue: Record<string, unknown> = ISSUE) {
+function mockApi(issue: Record<string, unknown> = ISSUE, rawReference = false) {
   fetchMock().mockImplementation(async (input: RequestInfo | URL) => {
     const path = new URL((input as Request).url).pathname;
     requested.push(path);
@@ -42,7 +42,7 @@ function mockApi(issue: Record<string, unknown> = ISSUE) {
     else if (path === '/api/Issue/5/CategorySuggestion') body = null;
     else if (path === '/api/Devices/1') body = { id: 1, deviceName: 'Fan 1', applicationMode: 'continuous' };
     else if (path === '/api/Devices/1/Sensors') body = [{ id: 11, name: 'Vibration X', externalSensorId: 'vx', direction: 'lowerisbetter', enabled: true }];
-    else if (path === '/api/Continuous/PeriodRange') body = [{ sensorId: 11, period: 150, measured: '2026-11-19T10:02:00Z', actual: 2, anomaly: 2 }];
+    else if (path === '/api/Continuous/PeriodRange') body = [{ sensorId: 11, period: 150, measured: '2026-11-19T10:02:00Z', actual: 2, anomaly: 2, ...(rawReference ? { target: 1.5, tolerance: 0.2 } : {}) }];
     else if (path === '/api/Devices/1/Maintenances') body = { items: [] };
     else if (path === '/api/User/GetUserDetails') body = { isCompanyAdmin: true, hasAuthorizedCompany: true, userName: 'admin' };
     return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
@@ -87,6 +87,26 @@ describe('IssueDetailPage telemetry chart', { timeout: 20_000 }, () => {
     const dialog = await screen.findByRole('dialog', { hidden: true }, { timeout: 8000 });
     expect(dialog).toHaveTextContent('Vibration X');
     expect(dialog.querySelector('[data-testid="chart-canvas"]')).not.toBeNull();
+  });
+
+  it('the large window has the Target and tolerance switch at its top right (on by default); it hides those lines and shows them again', async () => {
+    mockApi(ISSUE, true);
+    renderPage();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Enlarge chart: Vibration X' }));
+    const dialog = await screen.findByRole('dialog', { hidden: true }, { timeout: 8000 });
+    const toggle = () => within(screen.getByRole('dialog', { hidden: true })).getByRole('button', { name: 'Target and tolerance', hidden: true });
+    expect(dialog.querySelector('.fui-DialogTitle__action')).toContainElement(toggle());
+    expect(toggle()).toHaveAttribute('aria-pressed', 'true');
+    await waitFor(() => expect(drawn.labels.at(-1)).toContain('Vibration X Target'));
+
+    await user.click(toggle());
+    expect(toggle()).toHaveAttribute('aria-pressed', 'false');
+    await waitFor(() => expect(drawn.labels.at(-1)).not.toContain('Vibration X Target'));
+    expect(drawn.labels.at(-1)).not.toContain('Vibration X Tolerance');
+
+    await user.click(toggle());
+    await waitFor(() => expect(drawn.labels.at(-1)).toContain('Vibration X Target'));
   });
 
   it('writes the Issue score (the number the API calculated) under the chart', async () => {

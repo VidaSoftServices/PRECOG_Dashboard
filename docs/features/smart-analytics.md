@@ -129,3 +129,7 @@ After the End date of the toolbar there is a **Target and tolerance** toggle but
 ## The "calculation off" mark (2026-11-27)
 
 The Sensor lists ("Sensor (choose one)", the multi-Sensor list, their filter) no longer carry it. The **Aggregation** choice does: "Raw readings · Calculation off" when the raw calculation of every chosen Sensor is off, and each level whose calculation is off, as before. The two-Device rows mark their raw row.
+
+**The "Target and tolerance" switch in every large chart window (2026-11-28).** The same one-button switch as on the Smart Analytics toolbar (`TargetToleranceToggle`, `src/components/charts/`: eye icon, a Tab stop, Enter / Space press it) sits at the top right of the large window, in the title row, as the LEFTMOST of the buttons there (before the aggregation select, the refresh button and the close button). On by default. It hides / shows the Target and Tolerance lines of the chart in the window. The arrow keys do nothing to it: Up / Down keep moving to the previous / next Sensor (also with the switch focused) and Left / Right are not used; the state is kept by the page, so it stays while the arrow keys change the Sensor.
+
+- Smart Analytics: one state with the toolbar's button (`EnlargeableTelemetryChart` gets `showTargetTolerance` + `onShowTargetToleranceChange` from the page, also in Compare Devices mode), so switching it in the window changes the page too and the reverse. Test: `SmartAnalyticsPage.test.tsx` ("the Target and tolerance switch is also at the top right of the enlarged window ...").

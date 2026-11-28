@@ -32,6 +32,7 @@ import { ErrorState } from '@/components/states/ErrorState';
 import { EmptyState } from '@/components/states/EmptyState';
 import { FreshnessPill, MaintenancePill, ProcessingOffPill } from '@/components/StatusPill';
 import { TelemetryChart } from '@/components/charts/TelemetryChart';
+import { TargetToleranceToggle } from '@/components/charts/TargetToleranceToggle';
 import { useDevices, useDevice } from '@/api/hooks/devices';
 import { useSensors } from '@/api/hooks/sensors';
 import { useDeviceAggregationPolicies } from '@/api/hooks/deviceConfiguration';
@@ -139,6 +140,8 @@ function SensorLiveCard({
   autoRefresh,
   highlightAnomalies,
   anomalousPolicyIds,
+  showTargetTolerance,
+  onShowTargetToleranceChange,
 }: {
   deviceId: number;
   sensor: SensorDto;
@@ -167,6 +170,9 @@ function SensorLiveCard({
   highlightAnomalies: boolean;
   /** The aggregation levels (policy ids) that have an anomaly among their newest values; undefined while unknown or not asked. */
   anomalousPolicyIds: ReadonlySet<number> | undefined;
+  /** The "Target and tolerance" switch of the large window. Kept by the page so it stays while the arrow keys move between Sensors; the small cards are not affected. */
+  showTargetTolerance: boolean;
+  onShowTargetToleranceChange: (show: boolean) => void;
 }) {
   const t = useT();
   const styles = useStyles();
@@ -312,6 +318,8 @@ function SensorLiveCard({
             <DialogTitle
               action={
                 <div className={styles.headerActions}>
+                  {/* The leftmost of the top right corner. */}
+                  <TargetToleranceToggle checked={showTargetTolerance} onChange={onShowTargetToleranceChange} />
                   {/* Raw readings or one of the aggregation levels the Sensor has - only shown when there is a level. */}
                   {levels.length > 0 && <AggregationSelect levels={levels} value={level?.key ?? ''} onChange={(key) => onLevelPreferenceChange(levels.find((l) => l.key === key) ?? 'raw')} rawCalculationOff={rawOff} />}
                   {/* The same one-off refresh as the card's icon, so the enlarged chart can be refreshed without closing it. */}
@@ -343,7 +351,7 @@ function SensorLiveCard({
               </div>
               {/* The imported description opens beside the chart with the blue "<" edge tab; no description = no tab. */}
               <ChartWithDescription found={description} open={showInfo} onToggle={() => setShowInfo(!showInfo)} height={ENLARGED_CHART_HEIGHT}>
-                <TelemetryChart series={enlargedSeries} height={ENLARGED_CHART_HEIGHT} mode="single" detailedLimits timeAxis="fullDateTime" emphasizeHover plainTooltip maintenances={markers} />
+                <TelemetryChart series={enlargedSeries} height={ENLARGED_CHART_HEIGHT} mode="single" detailedLimits showTargetTolerance={showTargetTolerance} timeAxis="fullDateTime" emphasizeHover plainTooltip maintenances={markers} />
               </ChartWithDescription>
             </DialogContent>
             <DialogActions>
@@ -400,6 +408,8 @@ export function LiveMonitoringPage() {
   const [showCalculatedLevel, setShowCalculatedLevel] = useState(true);
   // Off by default.
   const [highlightAnomalies, setHighlightAnomalies] = useState(false);
+  // The "Target and tolerance" switch of the large window (on by default); it stays while the arrow keys move to the next Sensor.
+  const [showTargetTolerance, setShowTargetTolerance] = useState(true);
   const filter = useDebounced(filterText.trim().toLowerCase(), 500);
 
   const devicesQuery = useDevices();
@@ -579,6 +589,8 @@ export function LiveMonitoringPage() {
               autoRefresh={effectiveLive}
               highlightAnomalies={highlightAnomalies}
               anomalousPolicyIds={anomalousPolicyIds}
+              showTargetTolerance={showTargetTolerance}
+              onShowTargetToleranceChange={setShowTargetTolerance}
             />
           ))}
         </div>

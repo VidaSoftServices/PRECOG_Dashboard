@@ -13,11 +13,10 @@ import {
   MessageBarBody,
   MessageBarTitle,
   Button,
-  ToggleButton,
   makeStyles,
   tokens,
 } from '@fluentui/react-components';
-import { Eye20Regular, EyeOff20Regular, Link24Regular, LinkDismiss24Regular, Search24Regular, Share24Regular } from '@fluentui/react-icons';
+import { Link24Regular, LinkDismiss24Regular, Search24Regular, Share24Regular } from '@fluentui/react-icons';
 import { PageHeader } from '@/components/PageHeader';
 import { SensorDescriptionList } from '@/components/SensorDescription';
 import { useSensorDescriptions } from '@/lib/useSensorDescriptions';
@@ -26,6 +25,7 @@ import { ErrorState } from '@/components/states/ErrorState';
 import { EmptyState } from '@/components/states/EmptyState';
 import { DateTimeField } from '@/components/DateTimeField';
 import { EnlargeableTelemetryChart } from '@/components/charts/EnlargeableTelemetryChart';
+import { TargetToleranceToggle } from '@/components/charts/TargetToleranceToggle';
 import { ReviewStatePill } from '@/components/StatusPill';
 import { useDevices, useDevice } from '@/api/hooks/devices';
 import { useSensors } from '@/api/hooks/sensors';
@@ -151,6 +151,7 @@ function SensorAnalytics({
   selectedSensorIds,
   setSelectedSensorIds,
   showTargetTolerance,
+  onShowTargetToleranceChange,
 }: {
   deviceId: number;
   start: Date;
@@ -165,6 +166,8 @@ function SensorAnalytics({
   onLevelKeyChange: (key: string) => void;
   /** The toolbar's Target / Tolerance toggle: false hides those lines on the chart and in its enlarged window. */
   showTargetTolerance: boolean;
+  /** The same switch at the top right of the enlarged window: it changes the toolbar's state too. */
+  onShowTargetToleranceChange: (show: boolean) => void;
 }) {
   const t = useT();
   const styles = useStyles();
@@ -331,6 +334,7 @@ function SensorAnalytics({
               // like the enlarged Live Monitoring chart. Several Sensors stay a clean overlay without limits.
               detailedLimits={series.length === 1}
               showTargetTolerance={showTargetTolerance}
+              onShowTargetToleranceChange={onShowTargetToleranceChange}
               maintenances={markers}
               height={360}
             />
@@ -435,7 +439,7 @@ function parseChoice(value: string): { sensorId: number; levelKey: string } {
 }
 
 /** Two-Device comparison mode with compatibility-aware Sensor mapping (decision #17). */
-function DeviceComparisonAnalytics({ deviceIdA, deviceIdB, start, end, showTargetTolerance }: { deviceIdA: number; deviceIdB: number; start: Date; end: Date; showTargetTolerance: boolean }) {
+function DeviceComparisonAnalytics({ deviceIdA, deviceIdB, start, end, showTargetTolerance, onShowTargetToleranceChange }: { deviceIdA: number; deviceIdB: number; start: Date; end: Date; showTargetTolerance: boolean; onShowTargetToleranceChange: (show: boolean) => void }) {
   const t = useT();
   const styles = useStyles();
   const { isAdmin } = useAuth();
@@ -640,6 +644,7 @@ function DeviceComparisonAnalytics({ deviceIdA, deviceIdB, start, end, showTarge
               showControlLimits
               showSetpoint
               showTargetTolerance={showTargetTolerance}
+              onShowTargetToleranceChange={onShowTargetToleranceChange}
               maintenances={pairMarkers}
               height={380}
             />
@@ -771,14 +776,7 @@ export function SmartAnalyticsPage() {
         <Button onClick={() => setRange(lastFifteenMinutes())}>{t('Last 15 minutes')}</Button>
         <DateTimeField label={t('Start')} value={range.start} onChange={(d) => d && setRange((r) => ({ ...r, start: d }))} maxDate={range.end} />
         <DateTimeField label={t('End')} value={range.end} onChange={(d) => d && setRange((r) => ({ ...r, end: d }))} minDate={range.start} validationMessage={validationMessage} />
-        <ToggleButton
-          checked={showTargetTolerance}
-          icon={showTargetTolerance ? <Eye20Regular /> : <EyeOff20Regular />}
-          onClick={() => setShowTargetTolerance((on) => !on)}
-          title={showTargetTolerance ? t('Hide the Target and Tolerance lines') : t('Show the Target and Tolerance lines')}
-        >
-          {t('Target and tolerance')}
-        </ToggleButton>
+        <TargetToleranceToggle checked={showTargetTolerance} onChange={setShowTargetTolerance} />
       </div>
 
       {validationMessage && (
@@ -788,11 +786,11 @@ export function SmartAnalyticsPage() {
       )}
 
       {effectiveA !== undefined && !validationMessage && mode !== 'compare' && (
-        <SensorAnalytics deviceId={effectiveA} start={range.start} end={range.end} multi={mode === 'multi'} levelKey={effectiveLevelKey} levelPolicies={levelPoliciesQuery.data} onLevelKeyChange={setLevelKey} selectedSensorIds={selectedSensorIds} setSelectedSensorIds={setSelectedSensorIds} showTargetTolerance={showTargetTolerance} />
+        <SensorAnalytics deviceId={effectiveA} start={range.start} end={range.end} multi={mode === 'multi'} levelKey={effectiveLevelKey} levelPolicies={levelPoliciesQuery.data} onLevelKeyChange={setLevelKey} selectedSensorIds={selectedSensorIds} setSelectedSensorIds={setSelectedSensorIds} showTargetTolerance={showTargetTolerance} onShowTargetToleranceChange={setShowTargetTolerance} />
       )}
 
       {effectiveA !== undefined && deviceIdB !== undefined && !validationMessage && mode === 'compare' && (
-        <DeviceComparisonAnalytics deviceIdA={effectiveA} deviceIdB={deviceIdB} start={range.start} end={range.end} showTargetTolerance={showTargetTolerance} />
+        <DeviceComparisonAnalytics deviceIdA={effectiveA} deviceIdB={deviceIdB} start={range.start} end={range.end} showTargetTolerance={showTargetTolerance} onShowTargetToleranceChange={setShowTargetTolerance} />
       )}
 
       {mode === 'compare' && deviceIdB === undefined && <EmptyState title={t('Select a second Device to compare')} />}
