@@ -14,7 +14,7 @@ export interface LevelAnomaly {
 }
 
 /**
- * "Highlight anomalies": looks for anomalies in EVERY Sensor of the filter, not only the page shown, because only the Sensors with an anomaly are listed. For
+ * "Show only anomalies": looks for anomalies in EVERY Sensor of the filter, not only the page shown, because only the Sensors with an anomaly are listed. For
  * every 50 Sensors it reads the newest 20 raw readings (into the very query each card subscribes to, so a card has its data at once) and asks which of their
  * aggregation levels have an anomaly among the newest 20 buckets; the answer is the latter (the raw anomalies are judged from the readings themselves, with
  * the chart's own marker rule). Only while the switch is on; repeated every `refetchMs` while the page refreshes.

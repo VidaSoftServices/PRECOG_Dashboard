@@ -127,7 +127,7 @@ describe('LiveMonitoringPage and hidden Sensors', { timeout: 30_000 }, () => {
     expect(screen.queryByText('1 day · Average')).not.toBeInTheDocument();
   });
 
-  it('"Highlight anomalies" is off by default; turned on it shows the first level that has an anomaly, in one request for the page', async () => {
+  it('"Show only anomalies" is off by default; turned on it shows the first level that has an anomaly, in one request for the page', async () => {
     const HOURLY = { ...HOURLY_OFF, calculationEnabled: true };
     // only the daily level (31) has an anomaly among its newest values
     mockApi([sensor(1, 'RMS A', true), sensor(2, 'RMS C', true)], [HOURLY, DAILY], [{ sensorId: 1, policyId: 31, newestAnomalousBucketStart: '2026-10-20T22:00:00Z' }]);
@@ -136,14 +136,14 @@ describe('LiveMonitoringPage and hidden Sensors', { timeout: 30_000 }, () => {
     expect((await screen.findAllByText('RMS A')).length).toBeGreaterThan(0);
     expect(requests.some((r) => r.path.endsWith('/RecentAnomalies'))).toBe(false);
 
-    await user.click(screen.getByRole('switch', { name: 'Highlight anomalies' }));
+    await user.click(screen.getByRole('switch', { name: 'Show only anomalies' }));
     expect(await screen.findByText('Anomaly: 1 day · Average')).toBeInTheDocument();
     const asked = requests.filter((r) => r.path.endsWith('/RecentAnomalies'));
     expect(asked[0]!.search.getAll('sensorIds')).toEqual(['1', '2']);
     expect(requests.some((r) => r.path === '/api/Devices/4/Sensors/1/AggregationPolicies/31/Values')).toBe(true);
     expect(screen.getAllByText(/^Anomaly: /)).toHaveLength(1);   // the Sensor without an anomaly stays as it was
 
-    await user.click(screen.getByRole('switch', { name: 'Highlight anomalies' }));
+    await user.click(screen.getByRole('switch', { name: 'Show only anomalies' }));
     await waitFor(() => expect(screen.queryByText(/^Anomaly: /)).not.toBeInTheDocument());
   });
 
@@ -305,11 +305,11 @@ describe('LiveMonitoringPage and hidden Sensors', { timeout: 30_000 }, () => {
   });
 
   const switchOn = async (user: ReturnType<typeof userEvent.setup>) => {
-    await user.click(screen.getByRole('switch', { name: 'Highlight anomalies' }));
+    await user.click(screen.getByRole('switch', { name: 'Show only anomalies' }));
   };
   const listedCards = () => screen.queryAllByRole('button', { name: /^Enlarge chart of / }).map((b) => b.getAttribute('aria-label')!.replace('Enlarge chart of ', ''));
 
-  it('"Highlight anomalies" lists only the Sensors whose chart shows an anomaly marker - from the raw readings or from an aggregation level', async () => {
+  it('"Show only anomalies" lists only the Sensors whose chart shows an anomaly marker - from the raw readings or from an aggregation level', async () => {
     newestExtra.set(1, { anomaly: 1 });
     newestExtra.set(4, { anomaly: 0, anomalyAbove: 2 }); // the chart marks a reading by "anomaly" when it has one: no marker
     newestExtra.set(5, { anomaly: 2, actual: null }); // a reading without a value is not drawn: no marker
@@ -336,7 +336,7 @@ describe('LiveMonitoringPage and hidden Sensors', { timeout: 30_000 }, () => {
     }
   });
 
-  it('"Highlight anomalies" searches every Sensor of the filter, not only the page shown', async () => {
+  it('"Show only anomalies" searches every Sensor of the filter, not only the page shown', async () => {
     newestExtra.set(12, { anomaly: 2 });
     try {
       mockApi(Array.from({ length: 12 }, (_, i) => sensor(i + 1, `S${String(i + 1).padStart(2, '0')}`, true)));
@@ -353,7 +353,7 @@ describe('LiveMonitoringPage and hidden Sensors', { timeout: 30_000 }, () => {
     }
   });
 
-  it('"Highlight anomalies" says so when no Sensor has one, and a card leaves the list when its marker leaves the chart', async () => {
+  it('"Show only anomalies" says so when no Sensor has one, and a card leaves the list when its marker leaves the chart', async () => {
     mockApi([sensor(1, 'RMS A', true), sensor(2, 'RMS B', true)]);
     const user = userEvent.setup();
     renderPage();
