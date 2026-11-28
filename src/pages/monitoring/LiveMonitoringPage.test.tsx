@@ -21,6 +21,8 @@ vi.mock('react-chartjs-2', () => ({
 
 /** What the platform has calculated for the readings the mock returns: everything, only the setpoint's target, or nothing. */
 let reference: 'full' | 'targetOnly' | 'none' = 'full';
+/** The newest reading the mock returns for every Sensor. */
+let newestValue = 1.8;
 
 const DEVICE = { id: 4, deviceName: 'Fan 1', externalDeviceId: 'fan1', applicationMode: 'continuous', enabled: true };
 const sensor = (id: number, name: string, visible?: boolean) => ({
@@ -44,7 +46,7 @@ function mockApi(sensors: unknown[], policies: unknown[] = [], anomalies: unknow
       ...(reference === 'none' ? {} : { target: 2, tolerance: 0.05 }),
       ...(reference === 'full' && withLimits ? { upperControlLimit3S: 1.99, upperControlLimit2S: 1.9, lowerControlLimit2S: 1.55, lowerControlLimit3S: 1.47 } : {}),
     });
-    const newestFirst = (sensorId: number, withLimits = false) => [reading(sensorId, 2, '2026-10-21T10:00:05Z', 1.8, withLimits), reading(sensorId, 1, '2026-10-21T10:00:00Z', 1.7, withLimits)];
+    const newestFirst = (sensorId: number, withLimits = false) => [reading(sensorId, 2, '2026-10-21T10:00:05Z', newestValue, withLimits), reading(sensorId, 1, '2026-10-21T10:00:00Z', 1.7, withLimits)];
     const body =
       path === '/api/Devices' ? [DEVICE]
       : path === '/api/Devices/4' ? DEVICE
@@ -267,6 +269,24 @@ describe('LiveMonitoringPage and hidden Sensors', { timeout: 30_000 }, () => {
     await waitFor(() => expect(within(dialog()).getByRole('heading', { name: 'RMS B', hidden: true })).toBeInTheDocument());
     await waitFor(() => expect(select()).toHaveDisplayValue('1 hour · Average'));
     expect(toggle()).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('writes the current value with at most 3 decimals, on the card and in the large window', async () => {
+    newestValue = 1.8243280025474584;
+    try {
+      mockApi([sensor(1, 'RMS A', true)]);
+      const user = userEvent.setup();
+      renderPage();
+
+      expect(await screen.findByText('1.824')).toBeInTheDocument(); // the card
+      await user.click(screen.getByRole('button', { name: 'Enlarge chart of RMS A' }));
+      const dialog = await screen.findByRole('dialog', { hidden: true });
+      await waitFor(() => expect(within(dialog).getByText('1.824')).toBeInTheDocument());
+      expect(document.body.textContent).toContain('latest 1.824'); // the text line under the large chart
+      expect(document.body.textContent).not.toContain('1.8243280025474584');
+    } finally {
+      newestValue = 1.8;
+    }
   });
 
   async function openEnlarged() {

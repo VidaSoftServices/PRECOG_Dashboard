@@ -20,6 +20,7 @@ import { Text, makeStyles, tokens } from '@fluentui/react-components';
 import type { TelemetryPoint } from '@/api/hooks/telemetry';
 import { seriesPalette, seriesDashPatterns, anomalyColors } from './palette';
 import { formatDateTime, formatShortDateTime, formatTime } from '@/lib/dateTime';
+import { formatReading } from '@/lib/formatReading';
 import { seriesAverage } from '@/lib/seriesAverage';
 import { plainLegendName, plainTooltipName } from './seriesNames';
 import { useT } from '@/lib/language';
@@ -377,7 +378,7 @@ function summarize(series: TelemetrySeriesInput[], averageLine: boolean): string
     const anomalyPart = criticalCount || warningCount ? tr(', {0} critical / {1} warning point(s)', criticalCount, warningCount) : '';
     const average = averageLine ? seriesAverage(points) : null;
     const averagePart = average ? tr(', average {0} over {1} points', `${Number(average.value.toPrecision(4))}${s.unitLabel ? ` ${s.unitLabel}` : ''}`, average.count) : '';
-    return tr('{0}: latest {1} at {2}', s.label, `${last.actual}${s.unitLabel ? ` ${s.unitLabel}` : ''}`, formatDateTime(last.measured)) + anomalyPart + averagePart;
+    return tr('{0}: latest {1} at {2}', s.label, `${formatReading(last.actual)}${s.unitLabel ? ` ${s.unitLabel}` : ''}`, formatDateTime(last.measured)) + anomalyPart + averagePart;
   });
   return parts.join(' · ');
 }

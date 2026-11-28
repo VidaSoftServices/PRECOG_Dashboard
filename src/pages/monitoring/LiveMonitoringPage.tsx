@@ -43,6 +43,7 @@ import { levelsOfSensor, pickLevel, type LevelPreference } from '@/lib/aggregati
 import { useTelemetryTrailingPeriods, useTelemetryTrailingWithLimits, familyFor, isCurveFamily, type TelemetryPoint } from '@/api/hooks/telemetry';
 import { useDeviceSelection } from '@/lib/selectedDevice';
 import { filterSensors } from '@/lib/sensorFilter';
+import { formatReading } from '@/lib/formatReading';
 import { splitShownSensors } from '@/lib/sensorVisibility';
 import { usePageVisible } from '@/lib/usePageVisible';
 import { formatRelative, formatDateTime, freshnessOf } from '@/lib/dateTime';
@@ -284,7 +285,7 @@ function SensorLiveCard({
       ) : (
         <>
           <div className={styles.valueRow}>
-            <span className={styles.bigValue}>{cardLatest?.actual ?? '—'}</span>
+            <span className={styles.bigValue}>{formatReading(cardLatest?.actual)}</span>
             <Text size={200} style={{ color: tokens.colorNeutralForeground3 }}>
               {cardLatest ? `${cardLevel ? `${t('bucket from')} ` : ''}${formatRelative(cardLatest.measured)}` : t('no data')}
             </Text>
@@ -344,7 +345,7 @@ function SensorLiveCard({
             </DialogTitle>
             <DialogContent>
               <div className={styles.valueRow}>
-                <span className={styles.bigValue}>{shownLatest?.actual ?? '—'}</span>
+                <span className={styles.bigValue}>{formatReading(shownLatest?.actual)}</span>
                 <Text size={200} style={{ color: tokens.colorNeutralForeground3 }}>
                   {shownLatest ? `${level ? `${t('bucket from')} ` : ''}${formatDateTime(shownLatest.measured)} (${formatRelative(shownLatest.measured)})` : t('no data')}
                 </Text>
