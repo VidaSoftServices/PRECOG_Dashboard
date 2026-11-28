@@ -278,12 +278,25 @@ describe('LiveMonitoringPage and hidden Sensors', { timeout: 30_000 }, () => {
       const user = userEvent.setup();
       renderPage();
 
-      expect(await screen.findByText('1.824')).toBeInTheDocument(); // the card
+      const onCard = await screen.findByText('1.824'); // the card
+      expect(onCard).toHaveAttribute('title', '1.8243280025474584'); // hovering it shows the whole number
       await user.click(screen.getByRole('button', { name: 'Enlarge chart of RMS A' }));
       const dialog = await screen.findByRole('dialog', { hidden: true });
-      await waitFor(() => expect(within(dialog).getByText('1.824')).toBeInTheDocument());
+      await waitFor(() => expect(within(dialog).getByText('1.824')).toHaveAttribute('title', '1.8243280025474584'));
       expect(document.body.textContent).toContain('latest 1.824'); // the text line under the large chart
       expect(document.body.textContent).not.toContain('1.8243280025474584');
+    } finally {
+      newestValue = 1.8;
+    }
+  });
+
+  it('shows a small value with up to 5 decimals instead of 0, and the whole number on hover', async () => {
+    newestValue = 0.000412345;
+    try {
+      mockApi([sensor(1, 'RMS A', true)]);
+      renderPage();
+
+      expect(await screen.findByText('0.00041')).toHaveAttribute('title', '0.000412345');
     } finally {
       newestValue = 1.8;
     }

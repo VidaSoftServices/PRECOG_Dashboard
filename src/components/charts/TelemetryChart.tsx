@@ -20,7 +20,7 @@ import { Text, makeStyles, tokens } from '@fluentui/react-components';
 import type { TelemetryPoint } from '@/api/hooks/telemetry';
 import { seriesPalette, seriesDashPatterns, anomalyColors } from './palette';
 import { formatDateTime, formatShortDateTime, formatTime } from '@/lib/dateTime';
-import { formatReading } from '@/lib/formatReading';
+import { formatReading, tooltipValue } from '@/lib/formatReading';
 import { seriesAverage } from '@/lib/seriesAverage';
 import { plainLegendName, plainTooltipName } from './seriesNames';
 import { useT } from '@/lib/language';
@@ -592,7 +592,7 @@ export function TelemetryChart({
             // The unit comes from the API metadata of the series, never from the metric name.
             label(context) {
               const unit = unitLabelOfDataset(series, context.dataset.label);
-              const value = `${context.formattedValue}${unit ? ` ${unit}` : ''}`;
+              const value = `${tooltipValue(context.parsed?.y, context.formattedValue)}${unit ? ` ${unit}` : ''}`;
               if (plainTooltip) return `${plainTooltipName(series, context.dataset.label) ?? context.dataset.label ?? ''}: ${value}`;
               return `${context.dataset.label ?? ''}: ${value}`;
             },
