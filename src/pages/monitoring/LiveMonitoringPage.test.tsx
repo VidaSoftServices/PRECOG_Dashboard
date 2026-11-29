@@ -11,10 +11,11 @@ import * as authStore from '@/auth/authStore';
 import { fetchMock } from '@/test/mockFetch';
 
 // jsdom has no canvas: the chart's drawing is replaced by a stub that records the datasets it was given.
-const drawn = vi.hoisted(() => ({ labels: [] as string[][] }));
+const drawn = vi.hoisted(() => ({ labels: [] as string[][], legends: [] as (boolean | undefined)[] }));
 vi.mock('react-chartjs-2', () => ({
   Line: (props: { data: { datasets: { label?: string }[] } }) => {
     drawn.labels.push(props.data.datasets.map((d) => d.label ?? ''));
+    drawn.legends.push((props as { options?: { plugins?: { legend?: { display?: boolean } } } }).options?.plugins?.legend?.display);
     return <canvas data-testid="chart-canvas" />;
   },
 }));
@@ -87,6 +88,7 @@ describe('LiveMonitoringPage and hidden Sensors', { timeout: 30_000 }, () => {
   beforeEach(() => {
     authStore.clearSession();
     drawn.labels = [];
+    drawn.legends = [];
     requests.length = 0;
     reference = 'full';
     // jsdom has no matchMedia (the page's breakpoint and chart hooks use it).
@@ -137,14 +139,15 @@ describe('LiveMonitoringPage and hidden Sensors', { timeout: 30_000 }, () => {
     expect(requests.some((r) => r.path.endsWith('/RecentAnomalies'))).toBe(false);
 
     await user.click(screen.getByRole('switch', { name: 'Show only anomalies' }));
-    expect(await screen.findByText('Anomaly: 1 day · Average')).toBeInTheDocument();
+    expect(await screen.findByText('1 day · Average')).toBeInTheDocument(); // the card shows the level with the anomaly
     const asked = requests.filter((r) => r.path.endsWith('/RecentAnomalies'));
     expect(asked[0]!.search.getAll('sensorIds')).toEqual(['1', '2']);
     expect(requests.some((r) => r.path === '/api/Devices/4/Sensors/1/AggregationPolicies/31/Values')).toBe(true);
-    expect(screen.getAllByText(/^Anomaly: /)).toHaveLength(1);   // the Sensor without an anomaly stays as it was
+    expect(screen.getAllByText('1 day · Average')).toHaveLength(1);   // the Sensor without an anomaly is not listed
+    expect(screen.queryByText(/Anomaly:/)).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('switch', { name: 'Show only anomalies' }));
-    await waitFor(() => expect(screen.queryByText(/^Anomaly: /)).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText('1 day · Average')).not.toBeInTheDocument());
   });
 
   it('keeps the raw readings of a Sensor whose raw values are calculated', async () => {
@@ -326,8 +329,8 @@ describe('LiveMonitoringPage and hidden Sensors', { timeout: 30_000 }, () => {
       await switchOn(user);
       await waitFor(() => expect(listedCards()).toEqual(['RMS A', 'RMS B']));
       expect(screen.getByRole('status')).toHaveTextContent('Showing 1–2 of 2 Sensors with an anomaly (out of 5)');
-      expect(screen.getByText('Anomaly: Raw readings')).toBeInTheDocument();
-      expect(screen.getByText('Anomaly: 1 day · Average')).toBeInTheDocument();
+      expect(await screen.findByText('1 day · Average')).toBeInTheDocument(); // B shows its level
+      expect(screen.queryByText(/Anomaly:/)).not.toBeInTheDocument();
 
       await switchOn(user); // off again: every Sensor
       await waitFor(() => expect(listedCards()).toEqual(['RMS A', 'RMS B', 'RMS C', 'RMS D', 'RMS E']));
@@ -371,6 +374,52 @@ describe('LiveMonitoringPage and hidden Sensors', { timeout: 30_000 }, () => {
       await user.click(screen.getByRole('button', { name: 'Refresh shown' }));
       await waitFor(() => expect(listedCards()).toEqual([]));
       expect(screen.getByText('No Sensor shows an anomaly right now')).toBeInTheDocument();
+    } finally {
+      newestExtra.clear();
+    }
+  });
+
+  it('a card has no chart legend (the large window keeps it), shows its aggregation where the age was, and the age is the tooltip of the freshness pill', async () => {
+    mockApi([{ ...sensor(1, 'RMS A', true), processingEnabled: false }], [DAILY]);
+    const user = userEvent.setup();
+    renderPage();
+    const badge = await screen.findByText('1 day · Average');
+    // the level badge stands in the row of the big value (where "bucket from ... ago" was), not over the chart
+    const value = await screen.findByText('4.2');
+    expect(value.parentElement).toContainElement(badge);
+    expect(value.parentElement).not.toHaveTextContent('ago');
+    // the pill carries the age: hovering shows it
+    const tip = screen.getByText(/^(Fresh|Aging|Stale|Unknown)$/).closest('[title]')!;
+    expect(tip.getAttribute('title')).toMatch(/^bucket from .*ago$/);
+    await waitFor(() => expect(drawn.legends.length).toBeGreaterThan(0));
+    expect(drawn.legends.every((display) => display === false)).toBe(true); // no legend on the card
+
+    drawn.legends.length = 0;
+    await user.click(screen.getByRole('button', { name: 'Enlarge chart of RMS A' }));
+    await waitFor(() => expect(drawn.legends).toContain(true)); // the large window keeps its legend
+  });
+
+  it('a card of raw readings has its age in the pill too, and no badge', async () => {
+    mockApi([sensor(1, 'RMS A', true)]);
+    renderPage();
+    const value = await screen.findByText('1.8');
+    expect(value.parentElement!.textContent).toBe('1.8');
+    expect(screen.getByText(/^(Fresh|Aging|Stale|Unknown)$/).closest('[title]')!.getAttribute('title')).toMatch(/ago$/);
+  });
+
+  it('with "Show only anomalies" the badge names the level only: no "Anomaly:" text, and none at all for raw readings', async () => {
+    newestExtra.set(2, { anomaly: 2 });
+    try {
+      mockApi([{ ...sensor(1, 'RMS A', true), processingEnabled: false }, sensor(2, 'RMS B', true)], [DAILY], [{ sensorId: 1, policyId: 31, newestAnomalousBucketStart: '2026-10-20T22:00:00Z' }]);
+      const user = userEvent.setup();
+      renderPage();
+      const plain = (await screen.findByText('1 day · Average')).className;
+
+      await user.click(screen.getByRole('switch', { name: 'Show only anomalies' }));
+      await waitFor(() => expect(listedCards()).toEqual(['RMS A', 'RMS B']));
+      expect((await screen.findByText('1 day · Average')).className).toBe(plain); // the same blue badge as without the switch
+      expect(screen.queryByText(/Anomaly:/)).not.toBeInTheDocument();
+      expect(screen.queryByText('Raw readings')).not.toBeInTheDocument(); // RMS B: raw readings, no badge
     } finally {
       newestExtra.clear();
     }

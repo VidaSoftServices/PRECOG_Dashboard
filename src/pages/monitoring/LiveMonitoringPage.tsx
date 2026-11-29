@@ -95,13 +95,19 @@ const useStyles = makeStyles({
   },
   chartArea: {
     cursor: 'zoom-in',
-    position: 'relative',
   },
-  calculationOff: {
+  // The freshness / maintenance pill of a card: hovering it shows how old the shown reading is.
+  statusTip: {
+    display: 'inline-flex',
+  },
+  // The same words for assistive technology (a title alone is not reliably announced).
+  screenReaderOnly: {
     position: 'absolute',
-    right: tokens.spacingHorizontalXS,
-    bottom: tokens.spacingVerticalXS,
-    pointerEvents: 'none',
+    width: '1px',
+    height: '1px',
+    overflow: 'hidden',
+    clip: 'rect(0 0 0 0)',
+    whiteSpace: 'nowrap',
   },
   dialogSurface: {
     // About 15% of the window stays free around the enlarged chart.
@@ -201,7 +207,6 @@ function SensorLiveCard({
   const levels = levelsOfSensor(policies.data, sensor.id);
   // "Show only anomalies": the first level with an anomaly - the raw readings, else the shortest aggregation level that has one.
   const anomalyLevel = onlyAnomalies && !rawAnomaly ? levels.find((l) => anomalousPolicyIds?.has(l.policyId)) : undefined;
-  const hasAnomaly = rawAnomaly || anomalyLevel !== undefined;
   // What the card shows: the anomalous level; without an anomaly the raw readings - or, for a Sensor whose raw values are not calculated ("Show
   // calculated level"), the FIRST level that is calculated (shortest bucket first).
   const cardLevel = rawAnomaly ? undefined : (anomalyLevel ?? (wantsCalculatedLevel ? levels.find((l) => l.calculationEnabled) : undefined));
@@ -232,6 +237,8 @@ function SensorLiveCard({
   const levelSeries = (name: string, points: TelemetryPoint[]) => [{ label: name, points, bidirectional: false, direction: sensor.direction, unitLabel: sensor.unitLabel }];
   const chartSeries = cardLevel ? levelSeries(`${sensorLabel} · ${t(cardLevel.label)}`, cardAggregated.data ?? []) : seriesOf(trailing.data ?? []);
   const cardLatest = cardLevel ? cardAggregated.data?.[cardAggregated.data.length - 1] : latest;
+  // How old the shown value is (for a level: when its bucket started): the tooltip of the card's freshness / maintenance pill.
+  const cardAge = neverFetched || trailing.isError ? undefined : cardLatest ? `${cardLevel ? `${t('bucket from')} ` : ''}${formatRelative(cardLatest.measured)}` : t('no data');
   // The enlarged chart's own read carries the calculated control limits; until it has answered, the card's data (without them) is shown.
   const enlargedSeries = level
     ? levelSeries(`${sensorLabel} · ${t(level.label)}`, aggregated.data ?? [])
@@ -245,7 +252,12 @@ function SensorLiveCard({
         <Body1Strong>{sensor.name || sensor.externalSensorId}</Body1Strong>
         <div className={styles.headerActions}>
           {/* A Sensor in maintenance is being ignored on purpose, so its aging data must read as maintenance, not as a silent (stale) Sensor. */}
-          {!curveFamily && (sensor.maintenanceMode ? <MaintenancePill maintenanceMode /> : <FreshnessPill freshness={freshnessOf(latest?.measured)} />)}
+          {!curveFamily && (
+            <span className={styles.statusTip} title={cardAge}>
+              {sensor.maintenanceMode ? <MaintenancePill maintenanceMode /> : <FreshnessPill freshness={freshnessOf(latest?.measured)} />}
+              {cardAge && <span className={styles.screenReaderOnly}>{cardAge}</span>}
+            </span>
+          )}
           {/* One-off refresh of just this Sensor; a curve Sensor has no trailing-periods reading to refresh. */}
           {!curveFamily && !neverFetched && !trailing.isError && (
             <Button
@@ -287,30 +299,14 @@ function SensorLiveCard({
         <>
           <div className={styles.valueRow}>
             <span className={styles.bigValue} title={fullReading(cardLatest?.actual)}>{formatReading(cardLatest?.actual)}</span>
-            <Text size={200} style={{ color: tokens.colorNeutralForeground3 }}>
-              {cardLatest ? `${cardLevel ? `${t('bucket from')} ` : ''}${formatRelative(cardLatest.measured)}` : t('no data')}
-            </Text>
+            {/* The aggregation level shown instead of the raw readings, or - when nothing of the Sensor is calculated, or the calculated level is not asked
+                for - that the calculation of what is shown is off. */}
+            {/* An anomaly gets no badge of its own: its marker is on the chart. */}
+            {cardLevel ? <Badge appearance="tint" color="brand">{t(cardLevel.label)}</Badge> : rawOff && <ProcessingOffPill processingEnabled={false} label="Calculation off" />}
           </div>
           {/* Clicking the chart opens it large (mouse convenience); the keyboard and screen-reader route is the "Enlarge" button above. */}
           <div className={styles.chartArea} onClick={() => setEnlarged(true)}>
             <TelemetryChart series={chartSeries} height={160} mode="single" timeAxis="time" compact />
-            {/* Bottom right corner: the aggregation level shown instead of the raw readings, or - when nothing of the Sensor is calculated, or the
-                calculated level is not asked for - that the calculation of what is shown is off. */}
-            {hasAnomaly ? (
-              <div className={styles.calculationOff}>
-                <Badge appearance="filled" color="danger">{t('Anomaly: {0}', cardLevel ? t(cardLevel.label) : t('Raw readings'))}</Badge>
-              </div>
-            ) : cardLevel ? (
-              <div className={styles.calculationOff}>
-                <Badge appearance="tint" color="brand">{t(cardLevel.label)}</Badge>
-              </div>
-            ) : (
-              rawOff && (
-                <div className={styles.calculationOff}>
-                  <ProcessingOffPill processingEnabled={false} label="Calculation off" />
-                </div>
-              )
-            )}
           </div>
         </>
       )}

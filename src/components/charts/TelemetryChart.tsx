@@ -196,7 +196,7 @@ export interface TelemetryChartProps {
    */
   timeAxis?: 'dateTime' | 'time' | 'fullDateTime';
   /**
-   * A small, glanceable chart: no tooltip on hover, a legend that cannot be clicked to hide a series, and the text summary is
+   * A small, glanceable chart (the Live Monitoring cards): no tooltip on hover, no legend, and the text summary is
    * kept for assistive technology but not shown under the chart.
    */
   compact?: boolean;
@@ -565,10 +565,10 @@ export function TelemetryChart({
               },
             }
           : {}),
-        // A compact chart's legend only names the lines: clicking it must not hide one.
         legend: {
+          // A card's small chart has no legend: the card itself says which Sensor and level it shows.
+          display: !compact,
           position: 'top',
-          ...(compact ? { onClick: () => undefined } : {}),
           ...(detailedLimits && mode === 'single'
             ? {
                 labels: {

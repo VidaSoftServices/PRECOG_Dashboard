@@ -292,5 +292,4 @@ export const HU_DEVICES: Record<string, string> = {
   '"Show only anomalies" hides the Sensors whose chart has no anomaly marker; every Sensor of the filter is checked every 30 seconds.': 'A „Csak az anomáliásak mutatása” elrejti azokat a mutatókat, amelyek diagramján nincs anomáliajelölő; a szűrő minden mutatóját 30 másodpercenként ellenőrzi.',
   'No Sensor shows an anomaly right now': 'Jelenleg egyik mutató sem mutat anomáliát',
   'Turn "Show only anomalies" off to see every Sensor.': 'Az összes mutató megtekintéséhez kapcsold ki a „Csak az anomáliásak mutatása” kapcsolót.',
-  'Anomaly: {0}': 'Anomália: {0}',
 };
