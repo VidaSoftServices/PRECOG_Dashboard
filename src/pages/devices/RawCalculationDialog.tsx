@@ -33,7 +33,7 @@ export function RawCalculationDialog({ deviceId, sensor, open, onClose }: { devi
     >
       <Text>
         {turningOff
-          ? t("The values keep being stored, but the raw (native) values are no longer analysed: no new raw anomalies or Issues, and the Sensor leaves the model (the Device's model is retrained without it). The aggregation levels are not affected - each is calculated by its own switch. Everything already calculated and every open Issue is kept; Recalc deletes the raw results (and calculates nothing while this is off).")
+          ? t("The values keep being stored, but the raw (native) values are no longer analysed: no new raw anomalies or Issues, and the Sensor leaves the model (the Device's model is retrained without it). The aggregation levels are not affected - each is calculated by its own switch. Everything already calculated and every open Issue is kept; while this is off, Recalc deletes the raw results without calculating them again, and recalculates the aggregation levels that have their calculation on.")
           : t('Everything of the raw values that was not calculated - what arrived while it was off, and whatever a Recalc deleted - is calculated now in the background, in time order and in batches: anomalies and Issues. Issues a person has reviewed are kept and not duplicated. The Sensor returns to the model. The progress is shown on the Device page. (A bidirectional Sensor or one in maintenance mode is calculated from now on only.)')}
       </Text>
       {updateSensor.isError && <ErrorState error={updateSensor.error} />}

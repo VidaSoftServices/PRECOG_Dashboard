@@ -56,8 +56,9 @@ describe('RecalculateDialog', { timeout: 20_000 }, () => {
     });
 
     expect(screen.getByText('Delete the calculated values of S3?')).toBeInTheDocument();
-    expect(screen.getByText(/only deleted - nothing is calculated/)).toBeInTheDocument();
-    expect(screen.getByText(/Switching the raw calculation on later calculates everything again/)).toBeInTheDocument();
+    expect(screen.getByText(/only deleted and no raw value is calculated/)).toBeInTheDocument();
+    expect(screen.getByText(/for aggregation levels with calculation on/)).toBeInTheDocument(); // those levels start over
+    expect(screen.getByText(/Switching the raw calculation on later calculates the raw values again/)).toBeInTheDocument();
     expect(screen.getByText(/anomaly scores and the control limits \(UCL3, UCL2, LCL2, LCL3\)/)).toBeInTheDocument(); // calculation off: the limits go too
     expect(screen.queryByText(/in time order, in batches/)).not.toBeInTheDocument();
     expect(screen.queryByText(/aggregated again/)).not.toBeInTheDocument();

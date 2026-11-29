@@ -326,7 +326,7 @@ export function EditSensorDialog({
 /** The per-Sensor Recalc button's tooltip: what it will do (recalculate, or only delete when calculation is off), or why it is disabled. */
 function recalcButtonTitle(sensor: SensorDto): string {
   if (!isRecalculable(sensor)) return 'The Sensor is in maintenance mode.';
-  if (isDeleteOnly(sensor)) return 'Calculation is switched off: deletes the calculated values and unreviewed Issues of this Sensor; nothing is calculated.';
+  if (isDeleteOnly(sensor)) return 'Raw calculation is switched off: deletes the raw calculated values and unreviewed raw Issues of this Sensor; the aggregation levels with calculation on are calculated again.';
   return 'Delete the calculated values and unreviewed Issues of this Sensor and calculate them again from its first value.';
 }
 

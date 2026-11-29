@@ -190,7 +190,7 @@ export const HU_DYNAMIC: Record<string, string> = {
   'Calculation is switched off for this Sensor, so its calculated values and unreviewed Issues are only deleted - nothing is calculated (this frees their space). Switching calculation on later calculates everything again.': 'Ennél a szenzornál ki van kapcsolva a számítás, ezért a kiszámolt értékei és a felül nem vizsgált problémái csak törlődnek – semmi nem kerül kiszámolásra (ez felszabadítja a helyüket). A számítás későbbi bekapcsolása mindent újra kiszámol.',
   'Everything calculated for this Sensor is deleted and calculated again, starting from its first stored value.': 'A szenzorhoz kiszámolt minden érték törlődik, és újra kiszámolásra kerül, az első tárolt értéktől kezdve.',
   ' (for a Sensor whose calculation is off they are deleted too)': ' (az olyan szenzornál, amelynek ki van kapcsolva a számítása, ezek is törlődnek)',
-  ' (not for a Sensor whose calculation is off: its levels are left as they are)': ' (az olyan szenzornál nem, amelynek ki van kapcsolva a számítása: a szintjei változatlanok maradnak)',
+  ' (for a Sensor whose raw calculation is off: only the levels that have their calculation on)': ' (az olyan szenzornál, amelynek ki van kapcsolva a nyers számítása: csak a bekapcsolt számítású szintek)',
   '; the aggregated values (they are built from the stored values whether calculation is on or off)': '; az aggregált értékek (ezek a tárolt értékekből épülnek, akár be van kapcsolva a számítás, akár nem)',
   'Recalculation stopped.': 'Az újraszámolás leállítva.',
   'Recalculation ended with errors; see the Device page.': 'Az újraszámolás hibákkal ért véget; lásd az eszköz oldalát.',

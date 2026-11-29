@@ -16,8 +16,8 @@ const useStyles = makeStyles({
 /**
  * "Recalc": deletes every calculated value of a Sensor (or of every Sensor of the Device) and every Issue that no person has reviewed.
  * With calculation ON it then lets the API evaluate the stored readings from the first one, in the live analysis's batches (since
- * 2026-11-19; before, one by one), so the result equals what the live analysis would have produced. With calculation OFF it only deletes (nothing is calculated; switching
- * calculation on later calculates everything). Confirmation is mandatory (it deletes calculated results and can run for a long time), and
+ * 2026-11-19; before, one by one), so the result equals what the live analysis would have produced. With the raw calculation OFF the raw results are only deleted (switching
+ * it on later calculates them) while the aggregation levels with their own calculation on are calculated again. Confirmation is mandatory (it deletes calculated results and can run for a long time), and
  * the Device-wide run also needs an explicit acknowledgement. The percentage is shown on the Device page (`RecalculationProgress`).
  * Company Admin only - the buttons that open this dialog are shown to an Admin only, and the server answers any non-Admin with 403.
  */
@@ -88,7 +88,7 @@ export function RecalculateDialog({
     : t('Everything calculated for {0} Sensor(s) of this Device is deleted. Sensors with calculation on are calculated again, starting from each Sensor’s first stored value.', eligible.length);
   if (singleDeleteOnly)
     intro =
-      t('The raw calculation of this Sensor is switched off, so its raw calculated values and unreviewed raw Issues are only deleted - nothing is calculated (this frees their space). The aggregation levels are not touched. Switching the raw calculation on later calculates everything again.');
+      t('The raw calculation of this Sensor is switched off, so its raw calculated values and unreviewed raw Issues are only deleted and no raw value is calculated (this frees their space). Its aggregation levels with calculation switched on are calculated again from the start; levels with calculation off are not touched. Switching the raw calculation on later calculates the raw values again.');
   else if (single) intro = t('Everything calculated for this Sensor is deleted and calculated again, starting from its first stored value.');
 
   return (
@@ -115,9 +115,10 @@ export function RecalculateDialog({
               </li>
             )}
             <li>{t('every Issue that no person has reviewed (with its category suggestion and Ollama summary)')}</li>
+            {singleDeleteOnly && <li>{t('for aggregation levels with calculation on: their aggregated values and unreviewed Issues - they are calculated again from the stored values in the background')}</li>}
             {!singleDeleteOnly && (
               <li>
-                {t('the aggregated values of the Sensor’s aggregation levels (a switched-off level keeps its values) - they are aggregated again from the stored values in the background')}{!single && deleteOnly > 0 ? t(' (not for a Sensor whose calculation is off: its levels are left as they are)') : ''}
+                {t('the aggregated values of the Sensor’s aggregation levels (a switched-off level keeps its values) - they are aggregated again from the stored values in the background')}{!single && deleteOnly > 0 ? t(' (for a Sensor whose raw calculation is off: only the levels that have their calculation on)') : ''}
               </li>
             )}
           </ul>
@@ -127,7 +128,7 @@ export function RecalculateDialog({
           <ul className={styles.list}>
             <li>{t('all stored values (training data is unchanged, no retraining is started)')}</li>
             <li>{t('Issues a person has reviewed (Reviewed fault / Reviewed false positive) - they are not deleted and not duplicated')}</li>
-            <li>{t('setpoints, policies and every setting')}{singleDeleteOnly ? t('; the aggregation levels and their Issues (they have their own switches)') : ''}</li>
+            <li>{t('setpoints, policies and every setting')}{singleDeleteOnly ? t('; aggregation levels with calculation off, with their values and Issues') : ''}</li>
           </ul>
         </div>
         {!singleDeleteOnly && (
@@ -137,7 +138,7 @@ export function RecalculateDialog({
         {!single && deleteOnly > 0 && (
           <MessageBar intent="warning">
             <MessageBarBody>
-              {deleteOnly} {t('Sensor(s) have the raw calculation switched off: only their raw results are deleted, nothing is calculated for them (')}{recalculated} {t('Sensor(s) are recalculated). Switching their raw calculation on later calculates everything.')}</MessageBarBody>
+              {deleteOnly} {t('Sensor(s) have the raw calculation switched off: only their raw results are deleted and no raw value is calculated; their aggregation levels with calculation on are calculated again (')}{recalculated} {t('Sensor(s) are recalculated). Switching their raw calculation on later calculates everything.')}</MessageBarBody>
           </MessageBar>
         )}
         {!single && left > 0 && (

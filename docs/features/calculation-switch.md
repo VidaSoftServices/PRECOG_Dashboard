@@ -45,6 +45,10 @@ Meant for Sensors that should feed the model without ever raising an Issue of th
   of a Sensor that will not be calculated (`isDeleteOnly`, `src/lib/recalculation.ts`; the dialog
   reads "Delete the calculated values of ...?"; Device-wide it says how many are only deleted from).
   Only maintenance mode disables Recalc now.
+- **Recalc with the raw calculation off and aggregation levels (2026-11-29, the user's correction).** The API now starts over the aggregation levels whose OWN calculation is on
+  (their buckets and unreviewed Issues are removed and they are calculated again); only the raw results are deleted without being recalculated, and levels with calculation off are
+  left alone. This replaces "the aggregation levels are left alone" above. The Recalc dialog (single and Device-wide), the raw calculation dialog and the Recalc button's tooltip
+  say so, in both languages (`RecalculateDialog.tsx`, `RawCalculationDialog.tsx`, `translations.devices.ts`; test `RecalculateDialog.test.tsx`).
 - Distinct from maintenance mode (which also discards the data) and from `enabled`.
 - **Import**: the sheet has an optional `processingEnabled` column (true/false, 1/0, yes/no,
   on/off, igen/nem), and the dialog has a "Calculation" default for rows that leave it empty -

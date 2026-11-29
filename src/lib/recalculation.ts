@@ -10,8 +10,9 @@ export function isRecalculable(sensor: SensorDto): boolean {
 }
 
 /**
- * Recalc on a Sensor whose calculation is switched off only DELETES (its calculated values and unreviewed Issues; nothing is calculated) -
- * for example to free the space of a Sensor that will not be calculated. Switching its calculation on later calculates everything. A missing
+ * Recalc on a Sensor whose raw calculation is switched off only DELETES on the raw level (calculated values and unreviewed raw Issues) -
+ * for example to free the space of a Sensor that will not be calculated; its aggregation levels with their own calculation on are
+ * calculated again by the API. Switching its calculation on later calculates the raw values. A missing
  * `processingEnabled` (an older API) counts as on, like everywhere else in this app.
  */
 export function isDeleteOnly(sensor: SensorDto): boolean {
