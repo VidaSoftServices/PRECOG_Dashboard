@@ -44,7 +44,7 @@ import { EndMaintenanceDialog } from './EndMaintenanceDialog';
 import { RecalculateDialog } from './RecalculateDialog';
 import { BulkAggregationDialog } from './BulkAggregationDialog';
 import { isDeleteOnly, isRecalculable } from '@/lib/recalculation';
-import { CalculatedUpToNote, RecalculationProgress, SensorRecalculationNote } from './RecalculationProgress';
+import { CalculatedUpToNote, PendingLevelsNote, RecalculationProgress, SensorRecalculationNote } from './RecalculationProgress';
 import { useCalculatedUpTo, useRecalculationStatus } from '@/api/hooks/recalculation';
 import { VisibilityDialog } from './VisibilityDialog';
 import { useDevicePrincipal } from '@/api/hooks/devicePrincipal';
@@ -438,6 +438,7 @@ export function DeviceDetailPage() {
   const recalcStatus = useRecalculationStatus(id);
   const calculatedUpTo = useCalculatedUpTo(id);
   const calculatedUpToBySensor = new Map((calculatedUpTo.data?.sensors ?? []).map((s) => [s.sensorId, s.calculatedUpTo] as const));
+  const levelsBySensor = new Map((calculatedUpTo.data?.sensors ?? []).map((s) => [s.sensorId, s] as const));
 
   if (deviceQuery.isLoading) return <LoadingState label={t('Loading device…')} />;
   if (deviceQuery.isError) return <ErrorState error={deviceQuery.error} onRetry={() => deviceQuery.refetch()} />;
@@ -716,6 +717,7 @@ export function DeviceDetailPage() {
                     <CalculatedUpToNote loaded={calculatedUpTo.data !== undefined} calculatedUpTo={calculatedUpToBySensor.get(sensor.id ?? -1)} />
                   )}
                   <SensorRecalculationNote status={recalcStatus.data} sensorId={sensor.id} />
+                  <PendingLevelsNote levels={levelsBySensor.get(sensor.id ?? -1)} />
                 </div>
                 <div style={{ display: 'flex', gap: tokens.spacingHorizontalS, alignItems: 'center' }}>
                   <MaintenancePill maintenanceMode={sensor.maintenanceMode} />

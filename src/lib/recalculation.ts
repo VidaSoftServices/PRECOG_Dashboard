@@ -70,3 +70,27 @@ export function parseSensorNameList(text: string, sensors: readonly SensorDto[])
   }
   return result;
 }
+
+/** One Sensor's aggregation levels as `CalculatedUpTo` reports them. */
+export interface SensorLevels {
+  pendingLevels?: number;
+  totalLevels?: number;
+  levelsDone?: number;
+}
+
+/**
+ * How far the aggregation levels of the given Sensors are: how many are still to be calculated and the calculated share in percent (every
+ * level that is not pending counts 1, a pending one the share of its history already aggregated). Never 100 % while a level is pending.
+ */
+export function aggregationProgress(sensors: readonly (SensorLevels | undefined)[]): { pending: number; total: number; percent: number } {
+  let pending = 0;
+  let total = 0;
+  let done = 0;
+  for (const s of sensors) {
+    pending += s?.pendingLevels ?? 0;
+    total += s?.totalLevels ?? 0;
+    done += s?.levelsDone ?? 0;
+  }
+  const percent = total > 0 ? Math.min(pending > 0 ? 99 : 100, Math.floor((100 * done) / total)) : 0;
+  return { pending, total, percent };
+}

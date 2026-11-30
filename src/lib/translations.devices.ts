@@ -281,12 +281,17 @@ export const HU_DEVICES: Record<string, string> = {
     'Sensor nyers számítása ki van kapcsolva: a nyers eredményeik csak törlődnek, nyers érték nem számolódik; a bekapcsolt számítású aggregációs szintjeik újraszámolódnak (',
   'Sensor(s) are recalculated). Switching their raw calculation on later calculates everything.':
     'Sensor újraszámolódik). A nyers számításuk későbbi bekapcsolása mindent kiszámol.',
-  '{0} unreviewed raw Issue(s) deleted, {1} reviewed Issue(s) kept; nothing was calculated (the raw calculation is switched off).':
-    '{0} át nem nézett nyers Issue törölve, {1} átnézett megmaradt; semmi sem számolódott (a nyers számítás ki van kapcsolva).',
+  '{0} unreviewed Issue(s) deleted, {1} reviewed Issue(s) kept; no raw value was calculated (the raw calculation is switched off).':
+    '{0} át nem nézett Issue törölve, {1} átnézett megmaradt; nyers érték nem számolódott (a nyers számítás ki van kapcsolva).',
   ' {0} Sensor(s) with the raw calculation off were only deleted from.':
     ' {0} kikapcsolt nyers számítású Sensornál csak törlés történt.',
-  'Raw calculated values deleted (raw calculation off)':
-    'A nyers eredmények törölve (a nyers számítás ki van kapcsolva)',
+  'Still to be calculated: {0} aggregation level(s) – {1} % done': 'Még számítandó: {0} aggregációs szint – {1} % kész',
+  'Calculating the aggregation levels: {0} %': 'Aggregációs szintek számítása: {0} %',
+  'Calculating the aggregation levels': 'Aggregációs szintek számítása',
+  '{0} of {1} aggregation level(s) are still to be calculated.': '{1} aggregációs szintből még {0} van hátra.',
+  ' The aggregation levels are starting over.': ' Az aggregációs szintek újraindulnak.',
+  ' The aggregation levels are calculated.': ' Az aggregációs szintek kiszámolva.',
+  'Aggregation progress': 'Az aggregáció előrehaladása',
   'Show calculated level': 'A számolt szint mutatása',
   'Show only anomalies': 'Csak az anomáliásak mutatása',
   'Looking for anomalies…': 'Anomáliák keresése…',

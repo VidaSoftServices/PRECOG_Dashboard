@@ -74,3 +74,18 @@ The Device-wide Recalc dialog (`RecalculateDialog`) has an optional field **"Onl
 ## Device page (2026-11-27)
 
 A Sensor with the raw calculation off shows no "Analysed up to" line (it would be the old time it stopped at); the "Raw calculation off" mark remains.
+
+## The note under a Sensor: what is still being worked on (2026-11-29, the user's decision)
+
+- **A finished Sensor shows no recalculation note any more** (`SensorRecalculationNote`): "Recalculated: 100 %", "Caught up: 100 %" and "Raw calculated values deleted (raw calculation off)" are gone. Waiting, working, skipped and failed Sensors are still marked; the summary bar of the run stays as it was.
+- **"Still to be calculated: N aggregation level(s)"** (`PendingLevelsNote`) under every Sensor whose levels are not calculated yet: `GET /api/Devices/{deviceId}/Sensors/CalculatedUpTo` `pendingLevels` (see the API's `aggregation.md`). It comes from the stored state, so it outlives the run and an API restart, and disappears when nothing is left. Refreshed with the "Analysed up to" line (every 30 s).
+- The delete-only summary now says "unreviewed Issue(s)" (the aggregation levels' Issues are among them) and "no raw value was calculated".
+- Tests: `RecalculationProgress.test.tsx`.
+
+## Progress of the aggregation, and not "done" while it runs (2026-11-29, the user's decision)
+
+- **Percent under the Sensor**: "Still to be calculated: N aggregation level(s) – P % done" with a bar (`PendingLevelsNote`, grey text).
+- **The bar at the top of the Device and Maintenance pages** (`RecalculationProgress`) is not green while levels are pending: neutral (grey), "Calculating the aggregation levels: P %", "N of M aggregation level(s) are still to be calculated" and a progress bar. It is there with or without a recalculation job (dismissed, older than ten minutes, forgotten by an API restart) and disappears when nothing is left; a finished job turns green only then. Right after a run, until the level figures are newer than the run (they are cached for 30 s), it says the levels are starting over.
+- **The figures** come from `CalculatedUpTo` (`totalLevels`, `pendingLevels`, `levelsDone`; `aggregationProgress` in `src/lib/recalculation.ts`): percent = levelsDone / totalLevels, a level that is not pending counting 1 and a pending one the share of its history already aggregated; never 100 % while one is pending. Refreshed every 30 s.
+- Replaces "N aggregation level(s) are being aggregated again in the background".
+- Tests: `RecalculationProgress.test.tsx`.

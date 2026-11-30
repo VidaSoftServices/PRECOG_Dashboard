@@ -3,7 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { FluentProvider, webLightTheme } from '@fluentui/react-components';
-import { CalculatedUpToNote, RecalculationProgress, SensorRecalculationNote } from './RecalculationProgress';
+import { CalculatedUpToNote, PendingLevelsNote, RecalculationProgress, SensorRecalculationNote } from './RecalculationProgress';
 import type { RecalculationStatusDto } from '@/api/hooks/recalculation';
 import { AppToastProvider } from '@/components/ToastProvider';
 import * as authStore from '@/auth/authStore';
@@ -24,6 +24,24 @@ function renderProgress(isAdmin = true) {
 }
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+
+/** Answers the level figures (`.../CalculatedUpTo`) apart from the recalculation status. */
+const answer = (status: unknown, upTo: unknown) => async (input: RequestInfo | URL) =>
+  json(new URL((input as Request).url).pathname.endsWith('/CalculatedUpTo') ? upTo : status);
+const figures = (sensors: object[], asOf = new Date(Date.now() + 5_000)) => ({ asOf: asOf.toISOString(), sensors });
+const levelsLeft = [
+  { sensorId: 1, pendingLevels: 3, totalLevels: 4, levelsDone: 1.8 },
+  { sensorId: 2, pendingLevels: 0, totalLevels: 2, levelsDone: 2 },
+];
+const finishedWithLevels = () => ({
+  deviceId: 4,
+  exists: true,
+  active: false,
+  jobId: 'j9',
+  status: 'Completed',
+  finishedAt: new Date().toISOString(),
+  sensors: [{ sensorId: 1, name: 'S1', kind: 'DeleteOnly', phase: 'Done', aggregationLevelsReset: 3 }],
+});
 
 const running = {
   deviceId: 4,
@@ -81,28 +99,31 @@ describe('RecalculationProgress', { timeout: 20_000 }, () => {
   });
 
   it('a recently finished run is summarised (Issues replaced / kept, Sensors left out) and can be dismissed', async () => {
-    fetchMock().mockImplementation(async () =>
-      json({
-        deviceId: 4,
-        exists: true,
-        active: false,
-        jobId: 'j1',
-        status: 'Completed',
-        finishedAt: new Date().toISOString(),
-        totalReadings: 100,
-        doneReadings: 100,
-        percent: 100,
-        sensors: [
-          { sensorId: 1, name: 'S1', phase: 'Done', issuesDeleted: 3, reviewedIssuesKept: 1, aggregationLevelsReset: 2 },
-          { sensorId: 2, name: 'S2', phase: 'Skipped', note: 'Calculation is switched off for this Sensor.' },
-        ],
-      }),
+    fetchMock().mockImplementation(
+      answer(
+        {
+          deviceId: 4,
+          exists: true,
+          active: false,
+          jobId: 'j1',
+          status: 'Completed',
+          finishedAt: new Date().toISOString(),
+          totalReadings: 100,
+          doneReadings: 100,
+          percent: 100,
+          sensors: [
+            { sensorId: 1, name: 'S1', phase: 'Done', issuesDeleted: 3, reviewedIssuesKept: 1, aggregationLevelsReset: 2 },
+            { sensorId: 2, name: 'S2', phase: 'Skipped', note: 'Calculation is switched off for this Sensor.' },
+          ],
+        },
+        figures([{ sensorId: 1, pendingLevels: 0, totalLevels: 2, levelsDone: 2 }]),
+      ),
     );
     const user = userEvent.setup();
     renderProgress();
 
     expect(await screen.findByText('Recalculation finished')).toBeInTheDocument();
-    expect(screen.getByText(/100 of 100 values evaluated; 3 unreviewed Issue\(s\) replaced, 1 reviewed Issue\(s\) kept\. 2 aggregation level\(s\) are being aggregated again in the background\./)).toBeInTheDocument();
+    expect(screen.getByText(/100 of 100 values evaluated; 3 unreviewed Issue\(s\) replaced, 1 reviewed Issue\(s\) kept\. The aggregation levels are calculated\./)).toBeInTheDocument();
     expect(screen.getByText(/Left out: S2 \(Calculation is switched off for this Sensor\.\)/)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Dismiss' }));
@@ -155,7 +176,34 @@ describe('RecalculationProgress', { timeout: 20_000 }, () => {
     );
     renderProgress();
     expect(await screen.findByText('Calculated values deleted')).toBeInTheDocument();
-    expect(screen.getByText(/4 unreviewed raw Issue\(s\) deleted, 1 reviewed Issue\(s\) kept; nothing was calculated/)).toBeInTheDocument();
+    expect(screen.getByText(/4 unreviewed Issue\(s\) deleted, 1 reviewed Issue\(s\) kept; no raw value was calculated/)).toBeInTheDocument();
+  });
+
+  it('is not shown as done while aggregation levels are pending: a neutral bar with the percentage and what is left', async () => {
+    fetchMock().mockImplementation(answer(finishedWithLevels(), figures(levelsLeft)));
+    renderProgress();
+
+    expect(await screen.findByText('Calculating the aggregation levels: 63 %')).toBeInTheDocument();
+    expect(screen.getByText('3 of 6 aggregation level(s) are still to be calculated.')).toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: 'Aggregation progress' })).toBeInTheDocument();
+    expect(screen.queryByText('Calculated values deleted')).not.toBeInTheDocument();
+  });
+
+  it('says the levels are starting over while the level figures are older than the run', async () => {
+    fetchMock().mockImplementation(answer(finishedWithLevels(), figures([], new Date(Date.now() - 60_000))));
+    renderProgress();
+
+    expect(await screen.findByText('Calculating the aggregation levels')).toBeInTheDocument();
+    expect(screen.getByText(/The aggregation levels are starting over\./)).toBeInTheDocument();
+    expect(screen.queryByText('Calculated values deleted')).not.toBeInTheDocument();
+  });
+
+  it('shows the aggregation progress also without a recalculation job (dismissed, expired or forgotten by a restart)', async () => {
+    fetchMock().mockImplementation(answer({ deviceId: 4, exists: false, active: false }, figures(levelsLeft)));
+    renderProgress();
+
+    expect(await screen.findByText('Calculating the aggregation levels: 63 %')).toBeInTheDocument();
+    expect(screen.getByText('3 of 6 aggregation level(s) are still to be calculated.')).toBeInTheDocument();
   });
 
   it('an old finished run is not shown again when the page is opened later', async () => {
@@ -201,14 +249,14 @@ describe('SensorRecalculationNote', () => {
       </FluentProvider>,
     );
 
-  it('shows each Sensor of the run with its OWN percentage: waiting 0 %, working N % with the counts, done 100 %', () => {
+  it('shows each Sensor of the run with its OWN percentage: waiting 0 %, working N % with the counts, nothing once it is done', () => {
     const s = status([
       { sensorId: 1, name: 'A', phase: 'Done', totalReadings: 100, doneReadings: 100 },
       { sensorId: 2, name: 'B', phase: 'Analysing', totalReadings: 200, doneReadings: 50 },
       { sensorId: 3, name: 'C', phase: 'Waiting', totalReadings: 300, doneReadings: 0 },
     ]);
     const first = show(s, 1);
-    expect(screen.getByText('Recalculated: 100 %')).toBeInTheDocument();
+    expect(first.container.textContent).toBe('');
     first.unmount();
     const second = show(s, 2);
     expect(screen.getByText('Recalculating: 25 % (50 / 200)')).toBeInTheDocument();
@@ -218,7 +266,7 @@ describe('SensorRecalculationNote', () => {
     expect(screen.getByText('Waiting for its turn: 0 %')).toBeInTheDocument();
   });
 
-  it('a catch-up Sensor reads "Catching up" / "Caught up", a delete-only one says its values were deleted', () => {
+  it('a catch-up Sensor reads "Catching up"; a finished catch-up or delete-only Sensor shows nothing', () => {
     const s = status([
       { sensorId: 1, name: 'A', kind: 'CatchUp', phase: 'Analysing', totalReadings: 200, doneReadings: 100 },
       { sensorId: 2, name: 'B', kind: 'CatchUp', phase: 'Done', totalReadings: 5, doneReadings: 5 },
@@ -228,10 +276,24 @@ describe('SensorRecalculationNote', () => {
     expect(screen.getByText('Catching up: 50 % (100 / 200)')).toBeInTheDocument();
     a.unmount();
     const b = show(s, 2);
-    expect(screen.getByText('Caught up: 100 %')).toBeInTheDocument();
+    expect(b.container.textContent).toBe('');
     b.unmount();
-    show(s, 3);
-    expect(screen.getByText('Raw calculated values deleted (raw calculation off)')).toBeInTheDocument();
+    expect(show(s, 3).container.textContent).toBe('');
+  });
+
+  it('says how many aggregation levels of a Sensor are still to be calculated, and nothing when none is', () => {
+    const note = (levels: object | undefined) =>
+      render(
+        <FluentProvider theme={webLightTheme}>
+          <PendingLevelsNote levels={levels} />
+        </FluentProvider>,
+      );
+    const two = note({ pendingLevels: 2, totalLevels: 4, levelsDone: 2.5 });
+    expect(screen.getByText('Still to be calculated: 2 aggregation level(s) – 62 % done')).toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: 'Aggregation progress' })).toBeInTheDocument();
+    two.unmount();
+    expect(note({ pendingLevels: 0, totalLevels: 4, levelsDone: 4 }).container.textContent).toBe('');
+    expect(note(undefined).container.textContent).toBe('');
   });
 
   it('says why a Sensor was left out, shows nothing for a Sensor that is not in the run, and goes quiet a while after the run ended', () => {
