@@ -53,6 +53,7 @@ import { activateProps } from '@/lib/useActivateProps';
 import type { IssueReviewState } from '@/api/domainTypes';
 import { useLanguage, useT } from '@/lib/language';
 import { localizedIssueMessage, type IssueMessages } from '@/lib/issueMessage';
+import { IssueAnalysisCard, type IssueAnalysis } from './IssueAnalysisCard';
 
 /** How many buckets of the Issue's level are drawn before and after the Issue itself, for context. */
 const CONTEXT_BUCKETS_BEFORE = 30;
@@ -292,6 +293,8 @@ export function IssueDetailPage() {
   const decideSuggestion = useDecideCategorySuggestion(id);
 
   const issueMessages = (issueQuery.data ?? {}) as IssueMessages;
+  // The numbers behind an Issue of an aggregation level (GET /api/Issue/{id} only).
+  const analysis: IssueAnalysis | undefined = issueQuery.data?.analysis ?? undefined;
   const shownMessage = localizedIssueMessage(issueMessages, language);
   const primarySensorId = issueQuery.data?.primarySensorId ?? issueQuery.data?.sensorIds?.[0];
   const primarySensor = sensorsQuery.data?.find((s) => s.id === primarySensorId);
@@ -483,6 +486,8 @@ export function IssueDetailPage() {
               </Text>
             )}
           </Card>
+
+          {analysis && <IssueAnalysisCard analysis={analysis} levelLabel={sourceLevel ? t(sourceLevel.label) : undefined} unit={primarySensor?.unitLabel ?? undefined} />}
 
           {groupQuery.data && groupQuery.data.members && groupQuery.data.members.length > 0 && (
             <Card className={styles.card}>

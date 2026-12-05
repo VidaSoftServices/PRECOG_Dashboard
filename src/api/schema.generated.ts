@@ -5612,6 +5612,102 @@ export interface components {
             /** @description "en" or "hu": the language of the mail the person gets; English when omitted. */
             language?: string | null;
         };
+        /** @description The statistics of the last bucket of an Issue that an aggregation level raised (see VidaSoft.API.DataFlow.IssueDto.Analysis). Every number is in the Sensor's unit. */
+        IssueAnalysisDto: {
+            /** @description The level's time scale (Hours, Days, Weeks, ...). */
+            timeScale?: string | null;
+            /** @description The level's aggregation function (AVG, MAX, P95, ...). */
+            aggregationFunction?: string | null;
+            /**
+             * Format: date-time
+             * @description UTC start of the Issue's last bucket.
+             */
+            bucketStart?: string;
+            /**
+             * Format: date-time
+             * @description UTC end of the Issue's last bucket.
+             */
+            bucketEnd?: string;
+            /**
+             * Format: int32
+             * @description How many buckets the Issue covers so far.
+             */
+            bucketsInIssue?: number;
+            /**
+             * Format: double
+             * @description The aggregated value of the last bucket.
+             */
+            value?: number;
+            /**
+             * Format: int32
+             * @description How many buckets the calculation looked at (null when baseline segments cut the window).
+             */
+            windowBuckets?: number | null;
+            /**
+             * Format: double
+             * @description The average of the window the value is judged against (the middle of the 3-sigma control limits).
+             */
+            windowMean?: number;
+            /**
+             * Format: double
+             * @description The standard deviation of that window.
+             */
+            windowStdDev?: number;
+            /**
+             * Format: double
+             * @description The upper 2-sigma control limit of the window (average + 2 standard deviations).
+             */
+            upperControlLimit2S?: number;
+            /**
+             * Format: double
+             * @description The upper 3-sigma control limit of the window (average + 3 standard deviations).
+             */
+            upperControlLimit3S?: number;
+            /**
+             * Format: double
+             * @description The lower 2-sigma control limit of the window (average - 2 standard deviations).
+             */
+            lowerControlLimit2S?: number;
+            /**
+             * Format: double
+             * @description The lower 3-sigma control limit of the window (average - 3 standard deviations).
+             */
+            lowerControlLimit3S?: number;
+            /**
+             * Format: double
+             * @description The setpoint's Target that applied to the bucket: above it (LowerIsBetter) the bucket is a critical alert.
+             */
+            target?: number;
+            /**
+             * Format: double
+             * @description The setpoint's Tolerance: the natural variation - an alert only the control limits raise needs a deviation of at least this much.
+             */
+            tolerance?: number;
+            /**
+             * Format: double
+             * @description Value minus the window average in the bad direction (positive = worse than the average).
+             */
+            deviationFromMean?: number;
+            /**
+             * Format: double
+             * @description The same as a percentage of the window average, or null when the average is 0.
+             */
+            deviationPercent?: number | null;
+            /**
+             * Format: double
+             * @description The same in standard deviations, or null when the deviation is 0.
+             */
+            deviationSigmas?: number | null;
+            /**
+             * Format: double
+             * @description How far the value is from the Target as a percentage of the Target (positive = still on the good side).
+             */
+            distanceToTargetPercent?: number | null;
+            /** @description The rules that found a problem: Target, ControlLimit, Trend, Stability. */
+            problems?: string[] | null;
+            /** @description True when a higher value is better for the Sensor. */
+            higherIsBetter?: boolean;
+        };
         /**
          * @description One Company-scoped Issue category (CLAUDE.md "Company-extensible category
          *     catalog"). Never an enum - Companies define their own taxonomy.
@@ -5848,6 +5944,12 @@ export interface components {
              *     Sensor or of a periodic Sensor), so a list never costs one query per Issue.
              */
             score?: number | null;
+            /**
+             * @description Read-only. The numbers behind an Issue that an aggregation level raised (its last bucket evaluated again exactly as the level did): the value, the window
+             *     average and standard deviation, the control limits, the Target and Tolerance, the deviations and which rules found a problem. Calculated when read and filled
+             *     ONLY by `GET /api/Issue/{issueId}`; null in lists and for Issues that no aggregation level raised.
+             */
+            analysis?: components["schemas"]["IssueAnalysisDto"] | null;
         };
         /** @description The canonical Issue plus its preserved non-canonical members - the authorized group/history projection. */
         IssueGroupDto: {
@@ -8598,49 +8700,49 @@ export interface operations {
                  *       {
                  *         "sensorId": 3,
                  *         "period": 1,
-                 *         "measured": "2026-11-23T21:32:43.0866076Z",
+                 *         "measured": "2026-11-29T23:32:28.1322023Z",
                  *         "actual": 1
                  *       },
                  *       {
                  *         "sensorId": 3,
                  *         "period": 2,
-                 *         "measured": "2026-11-24T21:32:43.0866089Z",
+                 *         "measured": "2026-11-30T23:32:28.1322667Z",
                  *         "actual": 2
                  *       },
                  *       {
                  *         "sensorId": 3,
                  *         "period": 3,
-                 *         "measured": "2026-11-25T21:32:43.0866091Z",
+                 *         "measured": "2026-12-01T23:32:28.1322671Z",
                  *         "actual": 3
                  *       },
                  *       {
                  *         "sensorId": 3,
                  *         "period": 4,
-                 *         "measured": "2026-11-26T21:32:43.0866094Z",
+                 *         "measured": "2026-12-02T23:32:28.1322673Z",
                  *         "actual": 2
                  *       },
                  *       {
                  *         "sensorId": 3,
                  *         "period": 5,
-                 *         "measured": "2026-11-27T21:32:43.0866096Z",
+                 *         "measured": "2026-12-03T23:32:28.1322674Z",
                  *         "actual": 1
                  *       },
                  *       {
                  *         "sensorId": 3,
                  *         "period": 6,
-                 *         "measured": "2026-11-28T21:32:43.0866099Z",
+                 *         "measured": "2026-12-04T23:32:28.1322693Z",
                  *         "actual": 10
                  *       },
                  *       {
                  *         "sensorId": 4,
                  *         "period": 1,
-                 *         "measured": "2026-11-23T21:32:43.0866102Z",
+                 *         "measured": "2026-11-29T23:32:28.1322695Z",
                  *         "actual": 55.4
                  *       },
                  *       {
                  *         "sensorId": 4,
                  *         "period": 2,
-                 *         "measured": "2026-11-24T21:32:43.0866104Z",
+                 *         "measured": "2026-11-30T23:32:28.1322696Z",
                  *         "actual": 56.1
                  *       }
                  *     ]
@@ -8651,49 +8753,49 @@ export interface operations {
                  *       {
                  *         "sensorId": 3,
                  *         "period": 1,
-                 *         "measured": "2026-11-23T21:32:43.0866076Z",
+                 *         "measured": "2026-11-29T23:32:28.1322023Z",
                  *         "actual": 1
                  *       },
                  *       {
                  *         "sensorId": 3,
                  *         "period": 2,
-                 *         "measured": "2026-11-24T21:32:43.0866089Z",
+                 *         "measured": "2026-11-30T23:32:28.1322667Z",
                  *         "actual": 2
                  *       },
                  *       {
                  *         "sensorId": 3,
                  *         "period": 3,
-                 *         "measured": "2026-11-25T21:32:43.0866091Z",
+                 *         "measured": "2026-12-01T23:32:28.1322671Z",
                  *         "actual": 3
                  *       },
                  *       {
                  *         "sensorId": 3,
                  *         "period": 4,
-                 *         "measured": "2026-11-26T21:32:43.0866094Z",
+                 *         "measured": "2026-12-02T23:32:28.1322673Z",
                  *         "actual": 2
                  *       },
                  *       {
                  *         "sensorId": 3,
                  *         "period": 5,
-                 *         "measured": "2026-11-27T21:32:43.0866096Z",
+                 *         "measured": "2026-12-03T23:32:28.1322674Z",
                  *         "actual": 1
                  *       },
                  *       {
                  *         "sensorId": 3,
                  *         "period": 6,
-                 *         "measured": "2026-11-28T21:32:43.0866099Z",
+                 *         "measured": "2026-12-04T23:32:28.1322693Z",
                  *         "actual": 10
                  *       },
                  *       {
                  *         "sensorId": 4,
                  *         "period": 1,
-                 *         "measured": "2026-11-23T21:32:43.0866102Z",
+                 *         "measured": "2026-11-29T23:32:28.1322695Z",
                  *         "actual": 55.4
                  *       },
                  *       {
                  *         "sensorId": 4,
                  *         "period": 2,
-                 *         "measured": "2026-11-24T21:32:43.0866104Z",
+                 *         "measured": "2026-11-30T23:32:28.1322696Z",
                  *         "actual": 56.1
                  *       }
                  *     ]
@@ -8704,49 +8806,49 @@ export interface operations {
                  *       {
                  *         "sensorId": 3,
                  *         "period": 1,
-                 *         "measured": "2026-11-23T21:32:43.0866076Z",
+                 *         "measured": "2026-11-29T23:32:28.1322023Z",
                  *         "actual": 1
                  *       },
                  *       {
                  *         "sensorId": 3,
                  *         "period": 2,
-                 *         "measured": "2026-11-24T21:32:43.0866089Z",
+                 *         "measured": "2026-11-30T23:32:28.1322667Z",
                  *         "actual": 2
                  *       },
                  *       {
                  *         "sensorId": 3,
                  *         "period": 3,
-                 *         "measured": "2026-11-25T21:32:43.0866091Z",
+                 *         "measured": "2026-12-01T23:32:28.1322671Z",
                  *         "actual": 3
                  *       },
                  *       {
                  *         "sensorId": 3,
                  *         "period": 4,
-                 *         "measured": "2026-11-26T21:32:43.0866094Z",
+                 *         "measured": "2026-12-02T23:32:28.1322673Z",
                  *         "actual": 2
                  *       },
                  *       {
                  *         "sensorId": 3,
                  *         "period": 5,
-                 *         "measured": "2026-11-27T21:32:43.0866096Z",
+                 *         "measured": "2026-12-03T23:32:28.1322674Z",
                  *         "actual": 1
                  *       },
                  *       {
                  *         "sensorId": 3,
                  *         "period": 6,
-                 *         "measured": "2026-11-28T21:32:43.0866099Z",
+                 *         "measured": "2026-12-04T23:32:28.1322693Z",
                  *         "actual": 10
                  *       },
                  *       {
                  *         "sensorId": 4,
                  *         "period": 1,
-                 *         "measured": "2026-11-23T21:32:43.0866102Z",
+                 *         "measured": "2026-11-29T23:32:28.1322695Z",
                  *         "actual": 55.4
                  *       },
                  *       {
                  *         "sensorId": 4,
                  *         "period": 2,
-                 *         "measured": "2026-11-24T21:32:43.0866104Z",
+                 *         "measured": "2026-11-30T23:32:28.1322696Z",
                  *         "actual": 56.1
                  *       }
                  *     ]
@@ -9100,22 +9202,22 @@ export interface operations {
                  *         "curveData": [
                  *           {
                  *             "period": 1,
-                 *             "measured": "2026-11-29T18:32:43.1042603Z",
+                 *             "measured": "2026-12-05T20:32:28.1718697Z",
                  *             "actual": 200
                  *           },
                  *           {
                  *             "period": 2,
-                 *             "measured": "2026-11-29T19:02:43.1042621Z",
+                 *             "measured": "2026-12-05T21:02:28.1719057Z",
                  *             "actual": 370
                  *           },
                  *           {
                  *             "period": 3,
-                 *             "measured": "2026-11-29T19:32:43.1042623Z",
+                 *             "measured": "2026-12-05T21:32:28.1719059Z",
                  *             "actual": 810
                  *           },
                  *           {
                  *             "period": 4,
-                 *             "measured": "2026-11-29T20:02:43.1042624Z",
+                 *             "measured": "2026-12-05T22:02:28.1719061Z",
                  *             "actual": 680
                  *           }
                  *         ]
@@ -9126,22 +9228,22 @@ export interface operations {
                  *         "curveData": [
                  *           {
                  *             "period": 1,
-                 *             "measured": "2026-11-29T20:32:43.1042627Z",
+                 *             "measured": "2026-12-05T22:32:28.1719289Z",
                  *             "actual": 220
                  *           },
                  *           {
                  *             "period": 2,
-                 *             "measured": "2026-11-29T20:47:43.104263Z",
+                 *             "measured": "2026-12-05T22:47:28.1719292Z",
                  *             "actual": 500
                  *           },
                  *           {
                  *             "period": 3,
-                 *             "measured": "2026-11-29T21:02:43.1042632Z",
+                 *             "measured": "2026-12-05T23:02:28.1719304Z",
                  *             "actual": 970
                  *           },
                  *           {
                  *             "period": 4,
-                 *             "measured": "2026-11-29T21:17:43.1042633Z",
+                 *             "measured": "2026-12-05T23:17:28.1719305Z",
                  *             "actual": 610
                  *           }
                  *         ]
@@ -9152,12 +9254,12 @@ export interface operations {
                  *         "curveData": [
                  *           {
                  *             "period": 1,
-                 *             "measured": "2026-11-29T18:32:43.1042635Z",
+                 *             "measured": "2026-12-05T20:32:28.1719308Z",
                  *             "actual": 12.5
                  *           },
                  *           {
                  *             "period": 2,
-                 *             "measured": "2026-11-29T19:02:43.1042637Z",
+                 *             "measured": "2026-12-05T21:02:28.171931Z",
                  *             "actual": 13.1
                  *           }
                  *         ]
@@ -9173,22 +9275,22 @@ export interface operations {
                  *         "curveData": [
                  *           {
                  *             "period": 1,
-                 *             "measured": "2026-11-29T18:32:43.1042603Z",
+                 *             "measured": "2026-12-05T20:32:28.1718697Z",
                  *             "actual": 200
                  *           },
                  *           {
                  *             "period": 2,
-                 *             "measured": "2026-11-29T19:02:43.1042621Z",
+                 *             "measured": "2026-12-05T21:02:28.1719057Z",
                  *             "actual": 370
                  *           },
                  *           {
                  *             "period": 3,
-                 *             "measured": "2026-11-29T19:32:43.1042623Z",
+                 *             "measured": "2026-12-05T21:32:28.1719059Z",
                  *             "actual": 810
                  *           },
                  *           {
                  *             "period": 4,
-                 *             "measured": "2026-11-29T20:02:43.1042624Z",
+                 *             "measured": "2026-12-05T22:02:28.1719061Z",
                  *             "actual": 680
                  *           }
                  *         ]
@@ -9199,22 +9301,22 @@ export interface operations {
                  *         "curveData": [
                  *           {
                  *             "period": 1,
-                 *             "measured": "2026-11-29T20:32:43.1042627Z",
+                 *             "measured": "2026-12-05T22:32:28.1719289Z",
                  *             "actual": 220
                  *           },
                  *           {
                  *             "period": 2,
-                 *             "measured": "2026-11-29T20:47:43.104263Z",
+                 *             "measured": "2026-12-05T22:47:28.1719292Z",
                  *             "actual": 500
                  *           },
                  *           {
                  *             "period": 3,
-                 *             "measured": "2026-11-29T21:02:43.1042632Z",
+                 *             "measured": "2026-12-05T23:02:28.1719304Z",
                  *             "actual": 970
                  *           },
                  *           {
                  *             "period": 4,
-                 *             "measured": "2026-11-29T21:17:43.1042633Z",
+                 *             "measured": "2026-12-05T23:17:28.1719305Z",
                  *             "actual": 610
                  *           }
                  *         ]
@@ -9225,12 +9327,12 @@ export interface operations {
                  *         "curveData": [
                  *           {
                  *             "period": 1,
-                 *             "measured": "2026-11-29T18:32:43.1042635Z",
+                 *             "measured": "2026-12-05T20:32:28.1719308Z",
                  *             "actual": 12.5
                  *           },
                  *           {
                  *             "period": 2,
-                 *             "measured": "2026-11-29T19:02:43.1042637Z",
+                 *             "measured": "2026-12-05T21:02:28.171931Z",
                  *             "actual": 13.1
                  *           }
                  *         ]
@@ -9246,22 +9348,22 @@ export interface operations {
                  *         "curveData": [
                  *           {
                  *             "period": 1,
-                 *             "measured": "2026-11-29T18:32:43.1042603Z",
+                 *             "measured": "2026-12-05T20:32:28.1718697Z",
                  *             "actual": 200
                  *           },
                  *           {
                  *             "period": 2,
-                 *             "measured": "2026-11-29T19:02:43.1042621Z",
+                 *             "measured": "2026-12-05T21:02:28.1719057Z",
                  *             "actual": 370
                  *           },
                  *           {
                  *             "period": 3,
-                 *             "measured": "2026-11-29T19:32:43.1042623Z",
+                 *             "measured": "2026-12-05T21:32:28.1719059Z",
                  *             "actual": 810
                  *           },
                  *           {
                  *             "period": 4,
-                 *             "measured": "2026-11-29T20:02:43.1042624Z",
+                 *             "measured": "2026-12-05T22:02:28.1719061Z",
                  *             "actual": 680
                  *           }
                  *         ]
@@ -9272,22 +9374,22 @@ export interface operations {
                  *         "curveData": [
                  *           {
                  *             "period": 1,
-                 *             "measured": "2026-11-29T20:32:43.1042627Z",
+                 *             "measured": "2026-12-05T22:32:28.1719289Z",
                  *             "actual": 220
                  *           },
                  *           {
                  *             "period": 2,
-                 *             "measured": "2026-11-29T20:47:43.104263Z",
+                 *             "measured": "2026-12-05T22:47:28.1719292Z",
                  *             "actual": 500
                  *           },
                  *           {
                  *             "period": 3,
-                 *             "measured": "2026-11-29T21:02:43.1042632Z",
+                 *             "measured": "2026-12-05T23:02:28.1719304Z",
                  *             "actual": 970
                  *           },
                  *           {
                  *             "period": 4,
-                 *             "measured": "2026-11-29T21:17:43.1042633Z",
+                 *             "measured": "2026-12-05T23:17:28.1719305Z",
                  *             "actual": 610
                  *           }
                  *         ]
@@ -9298,12 +9400,12 @@ export interface operations {
                  *         "curveData": [
                  *           {
                  *             "period": 1,
-                 *             "measured": "2026-11-29T18:32:43.1042635Z",
+                 *             "measured": "2026-12-05T20:32:28.1719308Z",
                  *             "actual": 12.5
                  *           },
                  *           {
                  *             "period": 2,
-                 *             "measured": "2026-11-29T19:02:43.1042637Z",
+                 *             "measured": "2026-12-05T21:02:28.171931Z",
                  *             "actual": 13.1
                  *           }
                  *         ]
@@ -10997,49 +11099,49 @@ export interface operations {
                  *       {
                  *         "sensorId": 1,
                  *         "period": 1,
-                 *         "measured": "2026-11-23T21:32:43.1774522Z",
+                 *         "measured": "2026-11-29T23:32:28.2197931Z",
                  *         "actual": 1
                  *       },
                  *       {
                  *         "sensorId": 1,
                  *         "period": 2,
-                 *         "measured": "2026-11-24T21:32:43.1774538Z",
+                 *         "measured": "2026-11-30T23:32:28.2198113Z",
                  *         "actual": 2
                  *       },
                  *       {
                  *         "sensorId": 1,
                  *         "period": 3,
-                 *         "measured": "2026-11-25T21:32:43.1774539Z",
+                 *         "measured": "2026-12-01T23:32:28.2198117Z",
                  *         "actual": 3
                  *       },
                  *       {
                  *         "sensorId": 1,
                  *         "period": 4,
-                 *         "measured": "2026-11-26T21:32:43.1774541Z",
+                 *         "measured": "2026-12-02T23:32:28.2198119Z",
                  *         "actual": 2
                  *       },
                  *       {
                  *         "sensorId": 1,
                  *         "period": 5,
-                 *         "measured": "2026-11-27T21:32:43.1774542Z",
+                 *         "measured": "2026-12-03T23:32:28.2198122Z",
                  *         "actual": 1
                  *       },
                  *       {
                  *         "sensorId": 1,
                  *         "period": 6,
-                 *         "measured": "2026-11-28T21:32:43.1774547Z",
+                 *         "measured": "2026-12-04T23:32:28.2198134Z",
                  *         "actual": 10
                  *       },
                  *       {
                  *         "sensorId": 2,
                  *         "period": 1,
-                 *         "measured": "2026-11-23T21:32:43.1774548Z",
+                 *         "measured": "2026-11-29T23:32:28.2198136Z",
                  *         "actual": 55.4
                  *       },
                  *       {
                  *         "sensorId": 2,
                  *         "period": 2,
-                 *         "measured": "2026-11-24T21:32:43.1774549Z",
+                 *         "measured": "2026-11-30T23:32:28.2198138Z",
                  *         "actual": 56.1
                  *       }
                  *     ]
@@ -11050,49 +11152,49 @@ export interface operations {
                  *       {
                  *         "sensorId": 1,
                  *         "period": 1,
-                 *         "measured": "2026-11-23T21:32:43.1774522Z",
+                 *         "measured": "2026-11-29T23:32:28.2197931Z",
                  *         "actual": 1
                  *       },
                  *       {
                  *         "sensorId": 1,
                  *         "period": 2,
-                 *         "measured": "2026-11-24T21:32:43.1774538Z",
+                 *         "measured": "2026-11-30T23:32:28.2198113Z",
                  *         "actual": 2
                  *       },
                  *       {
                  *         "sensorId": 1,
                  *         "period": 3,
-                 *         "measured": "2026-11-25T21:32:43.1774539Z",
+                 *         "measured": "2026-12-01T23:32:28.2198117Z",
                  *         "actual": 3
                  *       },
                  *       {
                  *         "sensorId": 1,
                  *         "period": 4,
-                 *         "measured": "2026-11-26T21:32:43.1774541Z",
+                 *         "measured": "2026-12-02T23:32:28.2198119Z",
                  *         "actual": 2
                  *       },
                  *       {
                  *         "sensorId": 1,
                  *         "period": 5,
-                 *         "measured": "2026-11-27T21:32:43.1774542Z",
+                 *         "measured": "2026-12-03T23:32:28.2198122Z",
                  *         "actual": 1
                  *       },
                  *       {
                  *         "sensorId": 1,
                  *         "period": 6,
-                 *         "measured": "2026-11-28T21:32:43.1774547Z",
+                 *         "measured": "2026-12-04T23:32:28.2198134Z",
                  *         "actual": 10
                  *       },
                  *       {
                  *         "sensorId": 2,
                  *         "period": 1,
-                 *         "measured": "2026-11-23T21:32:43.1774548Z",
+                 *         "measured": "2026-11-29T23:32:28.2198136Z",
                  *         "actual": 55.4
                  *       },
                  *       {
                  *         "sensorId": 2,
                  *         "period": 2,
-                 *         "measured": "2026-11-24T21:32:43.1774549Z",
+                 *         "measured": "2026-11-30T23:32:28.2198138Z",
                  *         "actual": 56.1
                  *       }
                  *     ]
@@ -11103,49 +11205,49 @@ export interface operations {
                  *       {
                  *         "sensorId": 1,
                  *         "period": 1,
-                 *         "measured": "2026-11-23T21:32:43.1774522Z",
+                 *         "measured": "2026-11-29T23:32:28.2197931Z",
                  *         "actual": 1
                  *       },
                  *       {
                  *         "sensorId": 1,
                  *         "period": 2,
-                 *         "measured": "2026-11-24T21:32:43.1774538Z",
+                 *         "measured": "2026-11-30T23:32:28.2198113Z",
                  *         "actual": 2
                  *       },
                  *       {
                  *         "sensorId": 1,
                  *         "period": 3,
-                 *         "measured": "2026-11-25T21:32:43.1774539Z",
+                 *         "measured": "2026-12-01T23:32:28.2198117Z",
                  *         "actual": 3
                  *       },
                  *       {
                  *         "sensorId": 1,
                  *         "period": 4,
-                 *         "measured": "2026-11-26T21:32:43.1774541Z",
+                 *         "measured": "2026-12-02T23:32:28.2198119Z",
                  *         "actual": 2
                  *       },
                  *       {
                  *         "sensorId": 1,
                  *         "period": 5,
-                 *         "measured": "2026-11-27T21:32:43.1774542Z",
+                 *         "measured": "2026-12-03T23:32:28.2198122Z",
                  *         "actual": 1
                  *       },
                  *       {
                  *         "sensorId": 1,
                  *         "period": 6,
-                 *         "measured": "2026-11-28T21:32:43.1774547Z",
+                 *         "measured": "2026-12-04T23:32:28.2198134Z",
                  *         "actual": 10
                  *       },
                  *       {
                  *         "sensorId": 2,
                  *         "period": 1,
-                 *         "measured": "2026-11-23T21:32:43.1774548Z",
+                 *         "measured": "2026-11-29T23:32:28.2198136Z",
                  *         "actual": 55.4
                  *       },
                  *       {
                  *         "sensorId": 2,
                  *         "period": 2,
-                 *         "measured": "2026-11-24T21:32:43.1774549Z",
+                 *         "measured": "2026-11-30T23:32:28.2198138Z",
                  *         "actual": 56.1
                  *       }
                  *     ]
@@ -16135,22 +16237,22 @@ export interface operations {
                  *         "curveData": [
                  *           {
                  *             "period": 1,
-                 *             "measured": "2026-11-29T18:32:43.4103808Z",
+                 *             "measured": "2026-12-05T20:32:28.3558468Z",
                  *             "actual": 200
                  *           },
                  *           {
                  *             "period": 2,
-                 *             "measured": "2026-11-29T19:02:43.4103824Z",
+                 *             "measured": "2026-12-05T21:02:28.3558698Z",
                  *             "actual": 370
                  *           },
                  *           {
                  *             "period": 3,
-                 *             "measured": "2026-11-29T19:32:43.4103826Z",
+                 *             "measured": "2026-12-05T21:32:28.3558701Z",
                  *             "actual": 810
                  *           },
                  *           {
                  *             "period": 4,
-                 *             "measured": "2026-11-29T20:02:43.4103827Z",
+                 *             "measured": "2026-12-05T22:02:28.3558702Z",
                  *             "actual": 680
                  *           }
                  *         ]
@@ -16161,22 +16263,22 @@ export interface operations {
                  *         "curveData": [
                  *           {
                  *             "period": 1,
-                 *             "measured": "2026-11-29T20:32:43.410383Z",
+                 *             "measured": "2026-12-05T22:32:28.3558879Z",
                  *             "actual": 220
                  *           },
                  *           {
                  *             "period": 2,
-                 *             "measured": "2026-11-29T20:47:43.4103831Z",
+                 *             "measured": "2026-12-05T22:47:28.3558882Z",
                  *             "actual": 500
                  *           },
                  *           {
                  *             "period": 3,
-                 *             "measured": "2026-11-29T21:02:43.4103833Z",
+                 *             "measured": "2026-12-05T23:02:28.3558884Z",
                  *             "actual": 970
                  *           },
                  *           {
                  *             "period": 4,
-                 *             "measured": "2026-11-29T21:17:43.4103835Z",
+                 *             "measured": "2026-12-05T23:17:28.3558886Z",
                  *             "actual": 610
                  *           }
                  *         ]
@@ -16187,12 +16289,12 @@ export interface operations {
                  *         "curveData": [
                  *           {
                  *             "period": 1,
-                 *             "measured": "2026-11-29T18:32:43.4103838Z",
+                 *             "measured": "2026-12-05T20:32:28.3558889Z",
                  *             "actual": 12.5
                  *           },
                  *           {
                  *             "period": 2,
-                 *             "measured": "2026-11-29T19:02:43.4103839Z",
+                 *             "measured": "2026-12-05T21:02:28.3558891Z",
                  *             "actual": 13.1
                  *           }
                  *         ]
@@ -16208,22 +16310,22 @@ export interface operations {
                  *         "curveData": [
                  *           {
                  *             "period": 1,
-                 *             "measured": "2026-11-29T18:32:43.4103808Z",
+                 *             "measured": "2026-12-05T20:32:28.3558468Z",
                  *             "actual": 200
                  *           },
                  *           {
                  *             "period": 2,
-                 *             "measured": "2026-11-29T19:02:43.4103824Z",
+                 *             "measured": "2026-12-05T21:02:28.3558698Z",
                  *             "actual": 370
                  *           },
                  *           {
                  *             "period": 3,
-                 *             "measured": "2026-11-29T19:32:43.4103826Z",
+                 *             "measured": "2026-12-05T21:32:28.3558701Z",
                  *             "actual": 810
                  *           },
                  *           {
                  *             "period": 4,
-                 *             "measured": "2026-11-29T20:02:43.4103827Z",
+                 *             "measured": "2026-12-05T22:02:28.3558702Z",
                  *             "actual": 680
                  *           }
                  *         ]
@@ -16234,22 +16336,22 @@ export interface operations {
                  *         "curveData": [
                  *           {
                  *             "period": 1,
-                 *             "measured": "2026-11-29T20:32:43.410383Z",
+                 *             "measured": "2026-12-05T22:32:28.3558879Z",
                  *             "actual": 220
                  *           },
                  *           {
                  *             "period": 2,
-                 *             "measured": "2026-11-29T20:47:43.4103831Z",
+                 *             "measured": "2026-12-05T22:47:28.3558882Z",
                  *             "actual": 500
                  *           },
                  *           {
                  *             "period": 3,
-                 *             "measured": "2026-11-29T21:02:43.4103833Z",
+                 *             "measured": "2026-12-05T23:02:28.3558884Z",
                  *             "actual": 970
                  *           },
                  *           {
                  *             "period": 4,
-                 *             "measured": "2026-11-29T21:17:43.4103835Z",
+                 *             "measured": "2026-12-05T23:17:28.3558886Z",
                  *             "actual": 610
                  *           }
                  *         ]
@@ -16260,12 +16362,12 @@ export interface operations {
                  *         "curveData": [
                  *           {
                  *             "period": 1,
-                 *             "measured": "2026-11-29T18:32:43.4103838Z",
+                 *             "measured": "2026-12-05T20:32:28.3558889Z",
                  *             "actual": 12.5
                  *           },
                  *           {
                  *             "period": 2,
-                 *             "measured": "2026-11-29T19:02:43.4103839Z",
+                 *             "measured": "2026-12-05T21:02:28.3558891Z",
                  *             "actual": 13.1
                  *           }
                  *         ]
@@ -16281,22 +16383,22 @@ export interface operations {
                  *         "curveData": [
                  *           {
                  *             "period": 1,
-                 *             "measured": "2026-11-29T18:32:43.4103808Z",
+                 *             "measured": "2026-12-05T20:32:28.3558468Z",
                  *             "actual": 200
                  *           },
                  *           {
                  *             "period": 2,
-                 *             "measured": "2026-11-29T19:02:43.4103824Z",
+                 *             "measured": "2026-12-05T21:02:28.3558698Z",
                  *             "actual": 370
                  *           },
                  *           {
                  *             "period": 3,
-                 *             "measured": "2026-11-29T19:32:43.4103826Z",
+                 *             "measured": "2026-12-05T21:32:28.3558701Z",
                  *             "actual": 810
                  *           },
                  *           {
                  *             "period": 4,
-                 *             "measured": "2026-11-29T20:02:43.4103827Z",
+                 *             "measured": "2026-12-05T22:02:28.3558702Z",
                  *             "actual": 680
                  *           }
                  *         ]
@@ -16307,22 +16409,22 @@ export interface operations {
                  *         "curveData": [
                  *           {
                  *             "period": 1,
-                 *             "measured": "2026-11-29T20:32:43.410383Z",
+                 *             "measured": "2026-12-05T22:32:28.3558879Z",
                  *             "actual": 220
                  *           },
                  *           {
                  *             "period": 2,
-                 *             "measured": "2026-11-29T20:47:43.4103831Z",
+                 *             "measured": "2026-12-05T22:47:28.3558882Z",
                  *             "actual": 500
                  *           },
                  *           {
                  *             "period": 3,
-                 *             "measured": "2026-11-29T21:02:43.4103833Z",
+                 *             "measured": "2026-12-05T23:02:28.3558884Z",
                  *             "actual": 970
                  *           },
                  *           {
                  *             "period": 4,
-                 *             "measured": "2026-11-29T21:17:43.4103835Z",
+                 *             "measured": "2026-12-05T23:17:28.3558886Z",
                  *             "actual": 610
                  *           }
                  *         ]
@@ -16333,12 +16435,12 @@ export interface operations {
                  *         "curveData": [
                  *           {
                  *             "period": 1,
-                 *             "measured": "2026-11-29T18:32:43.4103838Z",
+                 *             "measured": "2026-12-05T20:32:28.3558889Z",
                  *             "actual": 12.5
                  *           },
                  *           {
                  *             "period": 2,
-                 *             "measured": "2026-11-29T19:02:43.4103839Z",
+                 *             "measured": "2026-12-05T21:02:28.3558891Z",
                  *             "actual": 13.1
                  *           }
                  *         ]
