@@ -52,7 +52,7 @@ import { useAuth } from '@/auth/AuthContext';
 import { activateProps } from '@/lib/useActivateProps';
 import type { IssueReviewState } from '@/api/domainTypes';
 import { useLanguage, useT } from '@/lib/language';
-import { localizedIssueMessage, type IssueMessages } from '@/lib/issueMessage';
+import { localizedIssueMessage, localizedSystemMessage, type IssueMessages } from '@/lib/issueMessage';
 import { IssueAnalysisCard, type IssueAnalysis } from './IssueAnalysisCard';
 
 /** How many buckets of the Issue's level are drawn before and after the Issue itself, for context. */
@@ -296,6 +296,8 @@ export function IssueDetailPage() {
   // The numbers behind an Issue of an aggregation level (GET /api/Issue/{id} only).
   const analysis: IssueAnalysis | undefined = issueQuery.data?.analysis ?? undefined;
   const shownMessage = localizedIssueMessage(issueMessages, language);
+  // An Issue is never without a text: while nobody wrote one and no known fault matched, the calculation's own sentence is shown.
+  const systemMessage = localizedSystemMessage(issueMessages.sysMessage, t);
   const primarySensorId = issueQuery.data?.primarySensorId ?? issueQuery.data?.sensorIds?.[0];
   const primarySensor = sensorsQuery.data?.find((s) => s.id === primarySensorId);
   const family = familyFor((deviceQuery.data?.applicationMode as 'continuous' | 'periodic') ?? 'continuous', primarySensor?.direction);
@@ -394,6 +396,14 @@ export function IssueDetailPage() {
               <Text size={200} style={{ color: tokens.colorNeutralForeground3 }}>
                 {emailSentText(issue, t)}
               </Text>
+            )}
+            {!shownMessage && systemMessage && (
+              <Field
+                label={t('What the analysis found')}
+                hint={t('Nobody has written a text for this Issue yet and it matched no known fault. This is what the calculation itself reported.')}
+              >
+                <Text data-testid="issue-system-message">{systemMessage}</Text>
+              </Field>
             )}
             {isAdmin ? (
               <IssueFeedbackEditor
@@ -601,6 +611,12 @@ export function IssueDetailPage() {
 
           <Card className={styles.card}>
             <Body1Strong>{t('Ollama summary')}</Body1Strong>
+            {issueMessages.summaryText && (
+              <Field label={t('Automatic summary (written by Ollama, sent with the notification e-mail)')}>
+                {/* Advisory model output: plain text only, never markup. */}
+                <Text data-testid="issue-automatic-summary" style={{ whiteSpace: 'pre-wrap' }}>{issueMessages.summaryText}</Text>
+              </Field>
+            )}
             <OllamaSummary issueId={id} />
           </Card>
         </div>

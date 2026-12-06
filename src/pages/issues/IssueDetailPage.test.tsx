@@ -9,6 +9,7 @@ import { AuthProvider } from '@/auth/AuthContext';
 import { AppToastProvider } from '@/components/ToastProvider';
 import * as authStore from '@/auth/authStore';
 import { fetchMock } from '@/test/mockFetch';
+import { setLanguage } from '@/lib/language';
 
 // jsdom has no canvas: the chart's drawing is replaced by a stub.
 const drawn = vi.hoisted(() => ({ labels: [] as string[][] }));
@@ -137,5 +138,48 @@ describe('IssueDetailPage telemetry chart', { timeout: 20_000 }, () => {
     expect(requested).toContain('/api/Continuous/PeriodRange');
     expect(requested.some((p) => p.endsWith('/Values'))).toBe(false);
     expect(await screen.findByTestId('issue-chart-level')).toHaveTextContent('Aggregation shown: Raw readings');
+  });
+});
+
+describe('IssueDetailPage texts: an Issue is never without one', { timeout: 20_000 }, () => {
+  const SYS = 'Critical alert: Target reached. Check equipment and adjust target if no faults. Telemetries deteriorating. Monitor trend and investigate possible corrections.';
+
+  beforeEach(() => {
+    authStore.clearSession();
+    setLanguage('en');
+    requested.length = 0;
+    window.matchMedia = ((query: string) => ({
+      matches: false, media: query, onchange: null, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false,
+    })) as unknown as typeof window.matchMedia;
+  });
+
+  it('shows what the calculation reported while the Issue has no message, and the automatic summary the e-mail carried', async () => {
+    mockApi({ ...ISSUE, message: null, sysMessage: SYS, summaryText: 'An unknown anomaly has been detected on Fan 1.' });
+    renderPage();
+
+    expect(await screen.findByTestId('issue-system-message')).toHaveTextContent(SYS);
+    expect(screen.getByText('What the analysis found')).toBeInTheDocument();
+    expect(screen.getByTestId('issue-automatic-summary')).toHaveTextContent('An unknown anomaly has been detected on Fan 1.');
+  });
+
+  it('writes the sentences of the calculation in Hungarian when the language is Hungarian', async () => {
+    setLanguage('hu');
+    mockApi({ ...ISSUE, message: null, sysMessage: SYS });
+    renderPage();
+
+    const text = await screen.findByTestId('issue-system-message');
+    expect(text).toHaveTextContent('Kritikus riasztás: Az érték túllépte a célértéket.');
+    expect(text).toHaveTextContent('A mért értékek folyamatosan romlanak.');
+    expect(text).not.toHaveTextContent('Target reached');
+    setLanguage('en');
+  });
+
+  it('an Issue that has a message shows the message, not the sentence of the calculation; without a summary there is no summary text', async () => {
+    mockApi({ ...ISSUE, sysMessage: SYS });
+    renderPage();
+
+    expect(await screen.findByDisplayValue('Vibration rose')).toBeInTheDocument();
+    expect(screen.queryByTestId('issue-system-message')).toBeNull();
+    expect(screen.queryByTestId('issue-automatic-summary')).toBeNull();
   });
 });

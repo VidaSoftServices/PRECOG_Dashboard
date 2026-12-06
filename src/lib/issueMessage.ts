@@ -10,6 +10,10 @@ export interface IssueMessages {
   message?: string | null;
   messageHu?: string | null;
   messageEn?: string | null;
+  /** What the calculation itself said about the alert (fixed English sentences, see `systemMessageSentences`). */
+  sysMessage?: string | null;
+  /** The newest succeeded automatic Ollama summary (the text of the notification e-mail); `GET /api/Issue/{id}` only. */
+  summaryText?: string | null;
 }
 
 /** The text to show for the chosen language, falling back to the source text while the translation does not exist yet. */
@@ -17,4 +21,42 @@ export function localizedIssueMessage(issue: IssueMessages | undefined, language
   if (!issue) return null;
   const translated = language === 'hu' ? issue.messageHu : issue.messageEn;
   return translated || issue.message || null;
+}
+
+/**
+ * The fixed sentences the calculation (Prediction.Calc) builds an Issue's `sysMessage` from: the alert level, then one sentence per rule that
+ * found a problem. Each is a translation key (`translations.analysis.ts`), so the text can be shown in the user's language.
+ */
+export const SYSTEM_MESSAGE_SENTENCES = [
+  'Critical alert:',
+  'Warning alert:',
+  'Target reached. Check equipment and adjust target if no faults.',
+  'Telemetry significantly deviates from the normal. Check equipment, sensors, and monitor short-term.',
+  'Telemetries deteriorating. Monitor trend and investigate possible corrections.',
+  'High risk of not meeting target due to engine instability. Assess risks and prepare actions.',
+] as const;
+
+/**
+ * Splits a `sysMessage` into its known sentences, in the order they appear. A part that matches none of them (a sentence a newer calculation
+ * added) is kept as it is, as the last piece, so nothing is ever dropped.
+ */
+export function systemMessageSentences(sysMessage: string | null | undefined): string[] {
+  const parts: string[] = [];
+  let rest = (sysMessage ?? '').trim();
+  while (rest) {
+    const known = SYSTEM_MESSAGE_SENTENCES.find((sentence) => rest.startsWith(sentence));
+    if (!known) {
+      parts.push(rest);
+      break;
+    }
+    parts.push(known);
+    rest = rest.slice(known.length).trimStart();
+  }
+  return parts;
+}
+
+/** The calculation's own text in the user's language: every known sentence translated, an unknown remainder unchanged. Null when there is none. */
+export function localizedSystemMessage(sysMessage: string | null | undefined, t: (text: string) => string): string | null {
+  const parts = systemMessageSentences(sysMessage);
+  return parts.length === 0 ? null : parts.map((part) => t(part)).join(' ');
 }

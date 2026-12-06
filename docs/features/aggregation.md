@@ -67,3 +67,7 @@ The raw level's card on the Policies page has its own **Calculate** field (`Sens
 ## The highest level wins (2026-11-27)
 
 An API rule: before a lower level opens an Issue the higher levels are recalculated, and an earlier unreviewed lower-level Issue is grouped under the higher one. No Dashboard change.
+
+## An absolute limit that alarms at once (2026-12-06)
+
+For a limit that must never be crossed (the sensor temperature: 60 degrees) no special rule exists: give the Sensor a **MAX** level with **MinIssueScore 2** and **MinEvaluation 0** on the Bulk aggregation dialog or the Policies page - the first bucket above the Target raises the Issue. An hourly MAX level reacts within about 30 seconds, a daily one within about 90 seconds (the refresh of the running bucket, unchanged). A level created with MinEvaluation 0 (or MinIssueScore 0) now really stores 0; the API used to store 10 (and 1). No Dashboard change; details in the API's `docs/features/aggregation.md`.

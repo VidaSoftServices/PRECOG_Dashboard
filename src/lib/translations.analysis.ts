@@ -1,5 +1,20 @@
 /** Hungarian texts of the analysis card of an Issue (key = the English text). */
 export const HU_ANALYSIS: Record<string, string> = {
+  // The calculation's own sentences of an Issue (IssueDto.sysMessage, see issueMessage.ts): translated piece by piece.
+  'Critical alert:': 'Kritikus riasztás:',
+  'Warning alert:': 'Figyelmeztetés:',
+  'Target reached. Check equipment and adjust target if no faults.':
+    'Az érték túllépte a célértéket. Ellenőrizze a berendezést, és ha nincs hiba, vizsgálja felül a célértéket.',
+  'Telemetry significantly deviates from the normal. Check equipment, sensors, and monitor short-term.':
+    'A mért érték jelentősen eltér a szokásostól. Ellenőrizze a berendezést és a szenzorokat, és rövid távon kísérje figyelemmel.',
+  'Telemetries deteriorating. Monitor trend and investigate possible corrections.':
+    'A mért értékek folyamatosan romlanak. Kövesse a trendet, és derítse fel a lehetséges beavatkozásokat.',
+  'High risk of not meeting target due to engine instability. Assess risks and prepare actions.':
+    'Nagy a kockázata, hogy a célérték nem teljesül, mert a működés instabil. Mérje fel a kockázatot, és készítsen elő intézkedéseket.',
+  'What the analysis found': 'Amit az elemzés talált',
+  'Nobody has written a text for this Issue yet and it matched no known fault. This is what the calculation itself reported.':
+    'Ehhez az Issue-hoz még senki nem írt szöveget, és ismert hibával sem egyezett. Ezt jelezte maga a számítás.',
+  'Automatic summary (written by Ollama, sent with the notification e-mail)': 'Automatikus összefoglaló (az Ollama írta, az értesítő e-mailben is ez ment ki)',
   'Analysis behind this Issue': 'Az Issue mögötti elemzés',
   'The last bucket of the Issue ({0}), judged against the recent buckets of the same level, exactly as the analysis did.':
     'Az Issue utolsó vödre ({0}), ugyanannak a szintnek a közelmúltbeli vödreihez mérve, pontosan úgy, ahogy az elemzés tette.',
