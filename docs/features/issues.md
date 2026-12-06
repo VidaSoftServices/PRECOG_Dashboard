@@ -164,6 +164,17 @@ The API's automatic summary of such an Issue names the same possibilities (see t
 
 Tests: `descriptionSection.test.ts`, `IssueDetailPage.test.tsx` (the part from "Can point to" is shown, Hungarian in Hungarian, not read while the Issue has its own text).
 
+## The system's base feedback (2026-12-06)
+
+The user's rule: an Issue nobody has given feedback on must not have an empty Feedback - the system gives a base feedback. The API makes it from stored data when the Issue is read (`IssueDto.baseFeedbackEn` / `baseFeedbackHu`, see the API's `issues.md`): whether a similar stored fault was found, what the indicator's description lists under "Can point to" (or that the indicator has no description), and what the statistics returned (the calculation's sentence and the numbers of the level's last bucket). No language model takes part and nothing is stored.
+
+- While the Issue has no feedback text, the Issue page shows the field **"Base feedback (automatic, written by the system)"** (`data-testid="issue-base-feedback"`) above the Feedback editor: the text of the chosen language (`localizedBaseFeedback`, `src/lib/issueMessage.ts`; the other language when that is all the API sent), pre-wrapped plain text, never markup. The hint says what it is made from and that feedback written by an Admin replaces it.
+- It takes the place of the two separate fields "What the analysis found" and "What a change of this indicator can point to" (both are parts of it), and the Sensor's description is then not read by the page. Against an API that does not send a base feedback the two fields are shown as before.
+- The Feedback editor stays empty: the base feedback is not put into it (a saved Feedback is a human's text, at most 440 characters, and is handed on to the summaries of later similar Issues). A Reader sees the base feedback too.
+- The two fields are hand-typed in `IssueMessages` until `npm run gen:api` is run against an API that has them.
+
+Tests: `issueMessage.test.ts` (`localizedBaseFeedback`), `IssueDetailPage.test.tsx` (shown line by line without a feedback text, Hungarian in Hungarian, not shown when the Issue has a text, the two separate fields and the description read give way to it).
+
 ## "Make canonical" (API fix, 2026-12-06)
 
 The "Make canonical" button of a group member's row always showed the API's 409 ("already belongs to another group"): the API refused a member of the very group being reassigned. Fixed in the API (see its `issues.md`); the Dashboard's call is unchanged.

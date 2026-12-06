@@ -208,6 +208,45 @@ describe('IssueDetailPage texts: an Issue is never without one', { timeout: 20_0
     setLanguage('en');
   });
 
+  const BASE_EN =
+    'Automatic base feedback (written by the system; nobody has given feedback yet).\n\nSimilar stored fault: none. The system found no earlier, reviewed case that resembles this one.\n\nWhat a change of this indicator can point to (from its description; possibilities to check, not findings):\n- bearing wear\n- cavitation\n\nWhat the statistics returned: ' +
+    SYS;
+  const BASE_HU =
+    'Automatikus alap visszajelzés (a rendszer írta; ember még nem adott visszajelzést).\n\nHasonló tárolt hiba: nincs.\n\nMire utalhat ennek a mutatónak a változása:\n- csapágykopás\n\nAmit a statisztika jelzett: Kritikus riasztás: Az érték túllépte a célértéket.';
+
+  it('shows the base feedback of the system while nobody has given feedback, in place of the separate sentence and description part', async () => {
+    descriptions = [{ sensorId: 11, language: 'en', description: '### Can point to\n- bearing wear\n- cavitation' }];
+    mockApi({ ...ISSUE, message: null, sysMessage: SYS, baseFeedbackEn: BASE_EN, baseFeedbackHu: BASE_HU });
+    renderPage();
+
+    const text = await screen.findByTestId('issue-base-feedback');
+    expect(text.textContent).toBe(BASE_EN); // every line as the API wrote it
+    expect(text).toHaveStyle({ whiteSpace: 'pre-wrap' });
+    expect(screen.getByText('Base feedback (automatic, written by the system)')).toBeInTheDocument();
+    expect(screen.queryByTestId('issue-system-message')).toBeNull();
+    expect(screen.queryByTestId('issue-indicator-description')).toBeNull();
+    expect(requested).not.toContain('/api/Devices/1/Sensors/11/Descriptions'); // the base feedback already carries what the description lists
+  });
+
+  it('the base feedback is the Hungarian one when the language is Hungarian', async () => {
+    setLanguage('hu');
+    mockApi({ ...ISSUE, message: null, sysMessage: SYS, baseFeedbackEn: BASE_EN, baseFeedbackHu: BASE_HU });
+    renderPage();
+
+    const text = await screen.findByTestId('issue-base-feedback');
+    expect(text.textContent).toBe(BASE_HU);
+    expect(screen.getByText('Alap visszajelzés (automatikus, a rendszer írta)')).toBeInTheDocument();
+    setLanguage('en');
+  });
+
+  it('an Issue that has a message shows no base feedback even if the API sent one', async () => {
+    mockApi({ ...ISSUE, sysMessage: SYS, baseFeedbackEn: BASE_EN, baseFeedbackHu: BASE_HU });
+    renderPage();
+
+    expect(await screen.findByDisplayValue('Vibration rose')).toBeInTheDocument();
+    expect(screen.queryByTestId('issue-base-feedback')).toBeNull();
+  });
+
   it('an Issue that has a message shows the message, not the sentence of the calculation; without a summary there is no summary text', async () => {
     mockApi({ ...ISSUE, sysMessage: SYS });
     renderPage();

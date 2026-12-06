@@ -14,6 +14,19 @@ export interface IssueMessages {
   sysMessage?: string | null;
   /** The newest succeeded automatic Ollama summary (the text of the notification e-mail); `GET /api/Issue/{id}` only. */
   summaryText?: string | null;
+  /**
+   * The system's base feedback of an Issue nobody has given feedback on (`message` empty), in English and Hungarian: whether a similar stored
+   * fault was found, what the indicator's description lists, what the statistics returned. Plain text with line breaks, made by the API from
+   * stored data when the Issue is read; `GET /api/Issue/{id}` only.
+   */
+  baseFeedbackEn?: string | null;
+  baseFeedbackHu?: string | null;
+}
+
+/** The system's base feedback in the chosen language (the other language when that is all the API sent); null when there is none. */
+export function localizedBaseFeedback(issue: IssueMessages | undefined, language: Language): string | null {
+  if (!issue) return null;
+  return (language === 'hu' ? issue.baseFeedbackHu || issue.baseFeedbackEn : issue.baseFeedbackEn || issue.baseFeedbackHu) || null;
 }
 
 /** The text to show for the chosen language, falling back to the source text while the translation does not exist yet. */

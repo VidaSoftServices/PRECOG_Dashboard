@@ -12,6 +12,9 @@ export const HU_ANALYSIS: Record<string, string> = {
   'High risk of not meeting target due to engine instability. Assess risks and prepare actions.':
     'Nagy a kockázata, hogy a célérték nem teljesül, mert a működés instabil. Mérje fel a kockázatot, és készítsen elő intézkedéseket.',
   'What the analysis found': 'Amit az elemzés talált',
+  'Base feedback (automatic, written by the system)': 'Alap visszajelzés (automatikus, a rendszer írta)',
+  'Nobody has given feedback on this Issue yet, so the system wrote this from stored data: whether a similar stored fault was found, what the description of the indicator lists and what the statistics returned. Feedback written by an Admin replaces it.':
+    'Ehhez az Issue-hoz még senki nem adott visszajelzést, ezért a rendszer ezt írta a tárolt adatokból: talált-e hasonló tárolt hibát, mit sorol fel a mutató leírása, és mit jelzett a statisztika. Az Admin által írt visszajelzés ennek a helyére lép.',
   'What a change of this indicator can point to': 'Mire utalhat ennek a mutatónak a változása',
   "From the indicator's description: possibilities to check, not findings.": 'A mutató leírásából: ellenőrizendő lehetőségek, nem megállapítások.',
   'Nobody has written a text for this Issue yet and it matched no known fault. This is what the calculation itself reported.':

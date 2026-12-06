@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { localizedIssueMessage, localizedSystemMessage, systemMessageSentences, SYSTEM_MESSAGE_SENTENCES } from './issueMessage';
+import { localizedBaseFeedback, localizedIssueMessage, localizedSystemMessage, systemMessageSentences, SYSTEM_MESSAGE_SENTENCES } from './issueMessage';
 import { translate } from './language';
 
 describe('localizedIssueMessage', () => {
@@ -49,5 +49,21 @@ describe('the own text of the calculation (sysMessage)', () => {
     expect(hu).toMatch(/^Figyelmeztetés: A mért érték jelentősen eltér a szokásostól\./);
     expect(hu).toContain('A mért értékek folyamatosan romlanak.');
     expect(localizedSystemMessage('', (text) => text)).toBeNull();
+  });
+});
+
+describe('localizedBaseFeedback', () => {
+  it('gives the base feedback of the chosen language', () => {
+    const both = { baseFeedbackEn: 'Similar stored fault: none.', baseFeedbackHu: 'Hasonló tárolt hiba: nincs.' };
+    expect(localizedBaseFeedback(both, 'en')).toBe('Similar stored fault: none.');
+    expect(localizedBaseFeedback(both, 'hu')).toBe('Hasonló tárolt hiba: nincs.');
+  });
+
+  it('falls back to the other language, and is null when the API sent none (an older API, a list, an Issue with a message)', () => {
+    expect(localizedBaseFeedback({ baseFeedbackEn: 'Similar stored fault: none.' }, 'hu')).toBe('Similar stored fault: none.');
+    expect(localizedBaseFeedback({ baseFeedbackHu: 'Hasonló tárolt hiba: nincs.', baseFeedbackEn: null }, 'en')).toBe('Hasonló tárolt hiba: nincs.');
+    expect(localizedBaseFeedback({ message: 'x' }, 'en')).toBeNull();
+    expect(localizedBaseFeedback({ baseFeedbackEn: '', baseFeedbackHu: null }, 'en')).toBeNull();
+    expect(localizedBaseFeedback(undefined, 'hu')).toBeNull();
   });
 });
