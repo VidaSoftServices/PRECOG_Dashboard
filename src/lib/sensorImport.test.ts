@@ -82,7 +82,7 @@ describe('parseSensorTable', () => {
   });
 
   it('returns nothing, without errors, for empty input', () => {
-    expect(parseSensorTable('   \n', DEFAULTS, CATALOG)).toEqual({ rows: [], fileErrors: [], ignoredColumns: [] });
+    expect(parseSensorTable('   \n', DEFAULTS, CATALOG)).toEqual({ rows: [], fileErrors: [], ignoredColumns: [], duplicateColumns: [] });
   });
 
   it('flags a header with no rows', () => {

@@ -101,4 +101,15 @@ export const HU_SHEETS: Record<string, string> = {
   'sensorName "{0}" ({1}) is already on line {2}.': 'A(z) "{0}" sensorName ({1}) már szerepel a(z) {2}. sorban.',
   '"{0}" has no description.': 'A(z) "{0}" szenzornak nincs leírása.',
   'description of "{0}" is longer than {1} characters.': 'A(z) "{0}" leírása hosszabb {1} karakternél.',
+
+  // Refusals found while testing the error branches of the Sensor import (2026-12-06)
+  'A quoted cell that starts on line {0} is never closed, so the rows after it cannot be told apart. Close the quote (or remove it) and try again.':
+    'A(z) {0}. sorban kezdődő idézőjeles cella nincs lezárva, ezért az utána következő sorok nem választhatók szét. Zárd le (vagy töröld) az idézőjelet, és próbáld újra.',
+  'Column(s) the sheet has more than once - only the first one is read:': 'Oszlop(ok), amelyek többször szerepelnek a lapon – csak az első kerül beolvasásra:',
+  'not written, because the direction of the Sensor was not changed.': 'nem lett rögzítve, mert a szenzor iránya nem változott meg.',
+  ' The import stopped because the API refused the sign-in or the permission.': ' Az importálás megállt, mert az API elutasította a bejelentkezést vagy a jogosultságot.',
+  ' {0} row(s) were not processed.': ' {0} sor nem lett feldolgozva.',
+  'These changes were written:': 'Ezek a módosítások rögzültek:',
+  ' {0} setpoint change(s) could not be saved - those Sensors keep the setpoint they had.': ' {0} célérték-módosítást nem sikerült menteni – ezeknél a szenzoroknál az eddigi célérték-beállítás marad érvényben.',
+  '{0} Sensor(s) created, {1} updated': '{0} szenzor létrehozva, {1} frissítve',
 };

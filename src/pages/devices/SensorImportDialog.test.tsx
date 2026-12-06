@@ -358,7 +358,7 @@ describe('SensorImportDialog', { timeout: 20_000 }, () => {
   });
 
   /** An existing Sensor with a raw policy and an effective setpoint; records every write as `METHOD path body`. */
-  function mockExisting(effective: Record<string, unknown> | null) {
+  function mockExisting(effective: Record<string, unknown> | null, refuse: (method: string, path: string) => Response | null = () => null) {
     const writes: { method: string; path: string; body: Record<string, unknown> }[] = [];
     const sensor = { id: 7, externalSensorId: 'old_1', name: 'Old', direction: 'lowerisbetter', processingEnabled: true };
     fetchMock().mockImplementation(async (input: RequestInfo | URL) => {
@@ -371,6 +371,8 @@ describe('SensorImportDialog', { timeout: 20_000 }, () => {
         if (path.endsWith('/Setpoints/Effective')) return effective ? json(effective) : new Response(JSON.stringify('No setpoint'), { status: 404, headers: { 'content-type': 'application/json' } });
         return json([sensor]);
       }
+      const refused = refuse(request.method, path);
+      if (refused) return refused;
       writes.push({ method: request.method, path, body: (await request.clone().json()) as Record<string, unknown> });
       return json({ id: 1 }, request.method === 'POST' ? 201 : 200);
     });
@@ -469,6 +471,74 @@ describe('SensorImportDialog', { timeout: 20_000 }, () => {
     expect(await screen.findByText(/2 created, 1 failed/)).toBeInTheDocument();
     expect(posted.map((p) => p.body.externalSensorId)).toEqual(['a_1', 'c_3']);
     expect(within(screen.getByRole('list', { name: 'Failed rows' })).getByText(/Line 3 \(bad_2\)/)).toBeInTheDocument();
+  });
+
+  it('says how many rows were never sent when the API refuses the permission in the middle of the import', async () => {
+    const posted = mockApi([], (body) => (body.externalSensorId === 'b_2' ? new Response(JSON.stringify('Forbidden'), { status: 403, headers: { 'content-type': 'application/json' } }) : null));
+    const user = userEvent.setup();
+    renderDialog();
+
+    paste(['externalSensorId', 'a_1', 'b_2', 'c_3', 'd_4'].join('\n'));
+    await setDefaults(user);
+    await user.click(await screen.findByRole('button', { name: 'Import 4 Sensor(s)' }));
+
+    expect(await screen.findByText(/1 created, 1 failed/)).toBeInTheDocument();
+    expect(posted.map((p) => p.body.externalSensorId)).toEqual(['a_1']);
+    expect(within(screen.getByRole('list', { name: 'Failed rows' })).getByText(/Line 3 \(b_2\): Forbidden/)).toBeInTheDocument();
+    // c_3 and d_4 were never sent: without this sentence "1 created, 1 failed" reads as if the sheet had two rows.
+    expect(screen.getByText(/2 row\(s\) were not processed/)).toBeInTheDocument();
+    expect(screen.getByText(/stopped because the API refused/)).toBeInTheDocument();
+  });
+
+  it('lists what was written for a row that failed half way (the steps are independent)', async () => {
+    const writes = mockExisting({ id: 3, validFrom: '2026-01-01T00:00:00Z', target: 5, tolerance: 1 }, (method, path) =>
+      method === 'PUT' && path.includes('/AggregationPolicies/') ? new Response(JSON.stringify('Lookback is too large.'), { status: 400, headers: { 'content-type': 'application/json' } }) : null,
+    );
+    const user = userEvent.setup();
+    renderDialog();
+
+    paste(['sensorName,displayName,rawLookback,target', 'old_1,New name,200,7'].join('\n'));
+    await user.click(await screen.findByRole('button', { name: 'Import 1 Sensor(s)' }));
+
+    expect(await screen.findByText(/0 created, 1 failed/)).toBeInTheDocument();
+    expect(writes.map((w) => `${w.method} ${w.path.replace('/api/Devices/4/Sensors/7', '')}`)).toEqual(['PUT ', 'POST /Setpoints']);
+    const failed = within(screen.getByRole('list', { name: 'Failed rows' })).getByText(/Line 2 \(old_1\)/);
+    expect(failed).toHaveTextContent('Policy: Lookback is too large.');
+    // The name and the setpoint were written although the row counts as failed: the person has to be told.
+    expect(failed).toHaveTextContent('These changes were written: name "Old" -> "New name"; target 5 -> 7');
+  });
+
+  it('a refused setpoint change of an existing Sensor is not reported as "not analysed": the Sensor keeps the setpoint it had', async () => {
+    mockExisting({ id: 3, validFrom: '2026-01-01T00:00:00Z', target: 5, tolerance: 1 }, (method, path) =>
+      method === 'POST' && path.endsWith('/Setpoints') ? new Response(JSON.stringify('Setpoints overlap.'), { status: 409, headers: { 'content-type': 'application/json' } }) : null,
+    );
+    const user = userEvent.setup();
+    renderDialog();
+
+    paste(['sensorName,target', 'old_1,7'].join('\n'));
+    await user.click(await screen.findByRole('button', { name: 'Import 1 Sensor(s)' }));
+
+    expect(await screen.findByText(/0 created, 1 failed/)).toBeInTheDocument();
+    expect(screen.getByText(/1 setpoint change\(s\) could not be saved - those Sensors keep the setpoint they had/)).toBeInTheDocument();
+    expect(screen.queryByText(/not analysed until a setpoint is added/)).not.toBeInTheDocument();
+    expect(within(screen.getByRole('list', { name: 'Setpoints not saved' })).getByText(/Line 2 \(old_1\): Setpoints overlap\./)).toBeInTheDocument();
+  });
+
+  it('refuses a sheet with a quote that is never closed and warns about a column given twice', async () => {
+    mockApi([]);
+    const user = userEvent.setup();
+    renderDialog();
+    await screen.findByTestId('allowed-values');
+    await setDefaults(user);
+
+    paste(['sensorName,displayName', 'a_1,"Pump', 'b_1,Fan'].join('\n'));
+    expect(await screen.findByText(/quoted cell that starts on line 2 is never closed/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Import' })).toBeDisabled();
+
+    paste(['sensorName,displayName,name', 'a_1,Pump,Other'].join('\n'));
+    expect(await screen.findByText(/more than once - only the first one is read:\s*name\./)).toBeInTheDocument();
+    expect(screen.queryByText(/does not know/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Import 1 Sensor(s)' })).toBeEnabled();
   });
 
   it('has no import action for an empty sheet', async () => {

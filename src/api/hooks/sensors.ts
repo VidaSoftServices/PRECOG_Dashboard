@@ -237,6 +237,8 @@ async function updateExisting(
   // 1. The Sensor itself.
   const sensorBody: UpdateSensorRequest = {};
   const sensorChanges: string[] = [];
+  /** The sheet changes the direction and the API refused the Sensor change: the Sensor still has its old direction. */
+  let directionRefused = false;
   const p = row.provided;
   if (p.name && row.name !== (sensor.name ?? '')) {
     sensorBody.name = row.name;
@@ -269,7 +271,10 @@ async function updateExisting(
       gate,
     );
     if (r.ok) changes.push(...sensorChanges);
-    else fail('Sensor', r);
+    else {
+      fail('Sensor', r);
+      directionRefused = sensorBody.direction !== undefined;
+    }
   }
   if (stop) return finish();
 
@@ -320,7 +325,13 @@ async function updateExisting(
 
   // 3. The setpoint: a new interval from now carrying the merged values.
   const wanted = row.setpoint;
-  if (wanted) {
+  if (wanted && directionRefused) {
+    // The setpoint cells were read against the sheet's direction, which the Sensor did not get: writing them would end the Sensor's
+    // current setpoint and leave one that does not fit its direction (the API does not check that).
+    outcome.setpoint = 'failed';
+    outcome.setpointMessage = tr('not written, because the direction of the Sensor was not changed.');
+    failures.push(`${tr('Setpoint')}: ${outcome.setpointMessage}`);
+  } else if (wanted) {
     const effective: Attempt<SetpointDto | undefined> = reads?.setpoints
       ? { ok: true, value: reads.setpoints.get(sensorId) }
       : await currentSetpoint(deviceId, sensorId, signal, gate);

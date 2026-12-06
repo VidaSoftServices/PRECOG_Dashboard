@@ -221,6 +221,8 @@ export interface ParseResult {
   fileErrors: string[];
   /** Header cells that matched no known column - ignored, but reported so a typo does not silently drop a column. */
   ignoredColumns: string[];
+  /** Header cells of a column the sheet already has (the same header twice, or two names of one column): only the first one is read. */
+  duplicateColumns: string[];
 }
 
 export function normalizeHeader(value: string): string {
@@ -378,6 +380,37 @@ export function splitDelimited(text: string, delimiter: string): string[][] {
   return rows;
 }
 
+/**
+ * The row (1-based, the header is row 1) in which a quoted cell starts that is never closed, or null. Reads like splitDelimited, which
+ * would take everything after such a quote - the rest of the sheet - as the text of that one cell.
+ */
+export function unclosedQuoteRow(text: string, delimiter: string): number | null {
+  let row = 1;
+  let openedIn: number | null = null;
+  let fieldEmpty = true;
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i]!;
+    if (openedIn !== null) {
+      if (ch !== '"') fieldEmpty = false;
+      else if (text[i + 1] === '"') {
+        fieldEmpty = false;
+        i += 1;
+      } else openedIn = null;
+    } else if (ch === '"' && fieldEmpty) {
+      openedIn = row;
+    } else if (ch === delimiter) {
+      fieldEmpty = true;
+    } else if (ch === '\n' || ch === '\r') {
+      if (ch === '\r' && text[i + 1] === '\n') i += 1;
+      row += 1;
+      fieldEmpty = true;
+    } else {
+      fieldEmpty = false;
+    }
+  }
+  return openedIn;
+}
+
 function isBlankRow(cells: string[]): boolean {
   return cells.every((c) => c.trim() === '');
 }
@@ -416,37 +449,50 @@ export function parseSensorTable(
 ): ParseResult {
   const fileErrors: string[] = [];
   const trimmed = text.startsWith(BOM) ? text.slice(1) : text;
-  if (trimmed.trim() === '') return { rows: [], fileErrors: [], ignoredColumns: [] };
+  if (trimmed.trim() === '') return { rows: [], fileErrors: [], ignoredColumns: [], duplicateColumns: [] };
 
   // The unit / aggregation rules come from the API; without them nothing can be validated, so nothing is imported.
   if (!catalog) {
-    return { rows: [], fileErrors: [tr('The unit and aggregation catalog has not been loaded from the API, so the sheet cannot be validated yet.')], ignoredColumns: [] };
+    return { rows: [], fileErrors: [tr('The unit and aggregation catalog has not been loaded from the API, so the sheet cannot be validated yet.')], ignoredColumns: [], duplicateColumns: [] };
   }
 
   const firstLine = trimmed.split(/\r?\n/, 1)[0] ?? '';
-  const table = splitDelimited(trimmed, detectDelimiter(firstLine));
+  const delimiter = detectDelimiter(firstLine);
+  // A quote that is never closed would swallow every row after it into one cell: those rows would vanish without a word.
+  const unclosed = unclosedQuoteRow(trimmed, delimiter);
+  if (unclosed !== null) {
+    return {
+      rows: [],
+      fileErrors: [tr('A quoted cell that starts on line {0} is never closed, so the rows after it cannot be told apart. Close the quote (or remove it) and try again.', unclosed)],
+      ignoredColumns: [],
+      duplicateColumns: [],
+    };
+  }
+  const table = splitDelimited(trimmed, delimiter);
   const header = table[0] ?? [];
 
   const columnIndex = new Map<Column, number>();
   const ignoredColumns: string[] = [];
+  const duplicateColumns: string[] = [];
   header.forEach((cell, index) => {
     const key = normalizeHeader(cell);
     if (key === '') return;
     const column = COLUMN_ALIASES[key];
-    if (column && !columnIndex.has(column)) columnIndex.set(column, index);
-    else ignoredColumns.push(cell.trim());
+    if (!column) ignoredColumns.push(cell.trim());
+    else if (columnIndex.has(column)) duplicateColumns.push(cell.trim());
+    else columnIndex.set(column, index);
   });
 
   if (!columnIndex.has('externalSensorId')) {
     fileErrors.push(tr('The first row must be a header that contains a "sensorName" column (the Sensor externalSensorId).'));
-    return { rows: [], fileErrors, ignoredColumns };
+    return { rows: [], fileErrors, ignoredColumns, duplicateColumns };
   }
 
   const dataRows = table.slice(1).map((cells, i) => ({ cells, line: i + 2 })).filter((r) => !isBlankRow(r.cells));
   if (dataRows.length === 0) fileErrors.push(tr('There are no Sensor rows below the header.'));
   if (dataRows.length > MAX_IMPORT_ROWS) {
     fileErrors.push(tr('At most {0} Sensors can be imported at once (found {1}). Split the sheet.', MAX_IMPORT_ROWS, dataRows.length));
-    return { rows: [], fileErrors, ignoredColumns };
+    return { rows: [], fileErrors, ignoredColumns, duplicateColumns };
   }
 
   const cell = (cells: string[], column: Column): string => {
@@ -545,7 +591,7 @@ export function parseSensorTable(
     };
   });
 
-  return { rows, fileErrors, ignoredColumns };
+  return { rows, fileErrors, ignoredColumns, duplicateColumns };
 }
 
 /** Quotes a CSV field when it contains the delimiter, a quote or a newline. */

@@ -106,8 +106,9 @@ const MAX_LISTED = 20;
  * dialog, so each Sensor still gets its raw/base aggregation policy and the
  * same validation. `isCurve` follows the Device's own mode, never the sheet.
  * Validation is all-or-nothing before the first request (a typo on row 118 is
- * found now, not after 117 Sensors exist); rows whose externalSensorId already
- * exists on the Device are skipped, so re-running a sheet only adds what is missing.
+ * found now, not after 117 Sensors exist); a row whose externalSensorId already
+ * exists on the Device updates that Sensor with the cells that are filled, so
+ * re-running a sheet changes nothing.
  *
  * Afterwards the numeric Sensor ids can be downloaded as a map: a Device's
  * firmware needs `externalSensorId -> sensorId`, and the ids follow the sheet's order.
@@ -200,7 +201,7 @@ export function SensorImportDialog({
           const created = result.filter((o) => o.status === 'created').length;
           const updated = result.filter((o) => o.status === 'updated').length;
           const failed = result.filter((o) => o.status === 'failed').length;
-          const summary = `${created} Sensor(s) created, ${updated} updated`;
+          const summary = t('{0} Sensor(s) created, {1} updated', created, updated);
           if (controller.signal.aborted) toast.info(t('Import stopped: {0}.', summary));
           else if (failed > 0) toast.error(t('{0}, {1} failed.', summary, failed));
           else toast.success(`${summary}.`);
@@ -226,6 +227,12 @@ export function SensorImportDialog({
   const failed = outcomes?.filter((o) => o.status === 'failed') ?? [];
   const setpointsSaved = outcomes?.filter((o) => o.setpoint === 'created').length ?? 0;
   const setpointsFailed = outcomes?.filter((o) => o.setpoint === 'failed') ?? [];
+  // A new Sensor whose first setpoint failed has none; an existing one keeps the setpoint it had.
+  const firstSetpointsFailed = setpointsFailed.filter((o) => o.status === 'created').length;
+  const setpointChangesFailed = setpointsFailed.length - firstSetpointsFailed;
+  // Rows that have no outcome were never sent: the import ended early (Stop, or the API refused the sign-in or the permission).
+  const notProcessed = outcomes && progress ? Math.max(0, progress.total - outcomes.length) : 0;
+  const stoppedByUser = abortRef.current?.signal.aborted === true;
 
   return (
     <Dialog open={open} onOpenChange={(_, d) => !d.open && close()}>
@@ -345,6 +352,12 @@ export function SensorImportDialog({
               </MessageBar>
             )}
 
+            {parsed.duplicateColumns.length > 0 && (
+              <MessageBar intent="warning">
+                <MessageBarBody>{t('Column(s) the sheet has more than once - only the first one is read:')}{' '}{parsed.duplicateColumns.join(', ')}.</MessageBarBody>
+              </MessageBar>
+            )}
+
             {parsed.rows.length > 0 && !outcomes && (
               <>
                 <Text role="status">
@@ -411,15 +424,18 @@ export function SensorImportDialog({
 
             {outcomes && (
               <div role="status">
-                <MessageBar intent={failed.length > 0 ? 'warning' : 'success'}>
+                <MessageBar intent={failed.length > 0 || notProcessed > 0 ? 'warning' : 'success'}>
                   <MessageBarBody>
                     {created} {t('created')}{updated.length > 0 && t(', {0} updated', updated.length)}
                     {unchanged > 0 && t(', {0} already up to date', unchanged)}
                     {skipped > 0 && t(', {0} already existed', skipped)}
                     {failed.length > 0 && t(', {0} failed', failed.length)}.
                     {setpointsSaved > 0 && t(' {0} setpoint(s) recorded, effective from the import.', setpointsSaved)}
-                    {setpointsFailed.length > 0 && t(' {0} setpoint(s) could not be saved - those Sensors exist but are not analysed until a setpoint is added on their Policies page.', setpointsFailed.length)}
-                    {abortRef.current?.signal.aborted && t(' The import was stopped before the end.')}
+                    {firstSetpointsFailed > 0 && t(' {0} setpoint(s) could not be saved - those Sensors exist but are not analysed until a setpoint is added on their Policies page.', firstSetpointsFailed)}
+                    {setpointChangesFailed > 0 && t(' {0} setpoint change(s) could not be saved - those Sensors keep the setpoint they had.', setpointChangesFailed)}
+                    {stoppedByUser && t(' The import was stopped before the end.')}
+                    {!stoppedByUser && notProcessed > 0 && t(' The import stopped because the API refused the sign-in or the permission.')}
+                    {notProcessed > 0 && t(' {0} row(s) were not processed.', notProcessed)}
                   </MessageBarBody>
                 </MessageBar>
                 {updated.length > 0 && (
@@ -437,6 +453,8 @@ export function SensorImportDialog({
                     {failed.slice(0, MAX_LISTED).map((o) => (
                       <li key={o.line}>
                         {t('Line')}{' '}{o.line} ({o.externalSensorId}): {o.message}
+                        {/* The steps of an update are independent: what the other steps wrote stays written. */}
+                        {o.changes && o.changes.length > 0 && ` ${t('These changes were written:')} ${o.changes.join('; ')}`}
                       </li>
                     ))}
                   </ul>
