@@ -36,7 +36,7 @@ import {
   type AuditFilters,
   type SystemFilters,
 } from '@/lib/logFilters';
-import { useT } from '@/lib/language';
+import { tr, useT } from '@/lib/language';
 
 const useStyles = makeStyles({
   filters: {
@@ -113,8 +113,8 @@ function DetailsLine({ label, children }: { label: string; children: ReactNode }
 
 /** Actor of an activity entry: the person's name, or the machine identity, or the bare user id. */
 function actorText(e: AuditEventDto): string {
-  if (e.actorUserId != null) return e.actorName ? `${e.actorName} (user ${e.actorUserId})` : `user ${e.actorUserId}`;
-  if (e.actorPrincipalId != null) return `machine identity ${e.actorPrincipalId}`;
+  if (e.actorUserId != null) return e.actorName ? tr('{0} (user {1})', e.actorName, e.actorUserId) : tr('user {0}', e.actorUserId);
+  if (e.actorPrincipalId != null) return tr('machine identity {0}', e.actorPrincipalId);
   return '-';
 }
 

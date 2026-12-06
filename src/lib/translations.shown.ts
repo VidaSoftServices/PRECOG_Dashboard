@@ -69,4 +69,11 @@ export const HU_SHOWN: Record<string, string> = {
   Draft: 'Vázlat',
   Approved: 'Jóváhagyva',
   manual: 'kézi',
+
+  // Texts that were built as a template (found by the template rule of the test)
+  '{0} (user {1})': '{0} ({1}. felhasználó)',
+  'user {0}': '{0}. felhasználó',
+  'machine identity {0}': '{0}. gépi identitás',
+  ' ({0} only deleted)': ' ({0} esetében csak törlés)',
+  '; {0} left out': '; {0} kimaradt',
 };

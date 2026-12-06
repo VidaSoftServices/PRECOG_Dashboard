@@ -66,7 +66,7 @@ export function RecalculateDialog({
     const started = await start.mutateAsync(listed ? { sensorIds: list.ids } : (sensor?.id ?? undefined));
     const skipped = started.skipped?.length ?? 0;
     const onlyDeleted = started.deleteOnlySensorIds?.length ?? 0;
-    let message = t('Recalculation started on {0} Sensor(s){1}{2}.', started.sensorIds?.length ?? 0, onlyDeleted > 0 ? ` (${onlyDeleted} only deleted)` : '', skipped > 0 ? `; ${skipped} left out` : '');
+    let message = t('Recalculation started on {0} Sensor(s){1}{2}.', started.sensorIds?.length ?? 0, onlyDeleted > 0 ? t(' ({0} only deleted)', onlyDeleted) : '', skipped > 0 ? t('; {0} left out', skipped) : '');
     if (singleDeleteOnly) message = t('Deleting the calculated values: {0}', label);
     else if (single) message = t('Recalculation started: {0}', label);
     toast.success(message);

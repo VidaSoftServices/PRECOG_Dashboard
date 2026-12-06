@@ -314,6 +314,12 @@ function followKey(expression: ts.Expression, file: ts.SourceFile): ts.StringLit
   return null;
 }
 
+/** The fixed words of a template (`${n} Sensor(s) created` -> "Sensor(s) created"); empty when it only joins values. */
+function wordsOf(template: ts.TemplateExpression): string {
+  const text = [template.head.text, ...template.templateSpans.map((s) => s.literal.text)].join(' ').replace(/\s+/g, ' ').trim();
+  return hasLetters(text) && !AS_IS.has(text) ? text : '';
+}
+
 /** How a key that is not a literal is named on the reviewed list: a call by its function only, anything else as written. */
 const describeKey = (e: ts.Expression) => (ts.isCallExpression(e) ? `${e.expression.getText()}(…)` : e.getText().replace(/\s+/g, ' '));
 
@@ -416,7 +422,16 @@ function scanApplication(): Scan {
           else if (!reviewed(REVIEWED_KEYS, `${name}: ${describeKey(other)}`) && !scan.unfollowedKeys.includes(`${name}: ${describeKey(other)}`)) scan.unfollowedKeys.push(`${name}: ${describeKey(other)}`);
         }
       } else if (isToastCall(n)) {
-        for (const argument of n.arguments) checkKeys(leavesOf(argument).literals, scan.toastTexts, n);
+        for (const argument of n.arguments) {
+          const { literals, others } = leavesOf(argument);
+          checkKeys(literals, scan.toastTexts, n);
+          // A template with words of its own never matches a Hungarian text in the toast layer.
+          for (const other of others) {
+            if (!ts.isTemplateExpression(other) || wordsOf(other) === '') continue;
+            judged.add(other);
+            scan.toastTexts.push(`${at(n)}  ${other.getText()}`);
+          }
+        }
       } else if (ts.isJsxText(n)) {
         const text = n.text.replace(/\s+/g, ' ').trim();
         // <code>...</code> holds what the person types (a column name, a sample value): the same in every language.
@@ -429,6 +444,10 @@ function scanApplication(): Scan {
           if (hasLetters(literal.text) && !AS_IS.has(literal.text)) scan.jsxTexts.push(`${at(n)}  ${JSON.stringify(literal.text)}`);
         }
         for (const other of others) {
+          if (ts.isTemplateExpression(other) && wordsOf(other) !== '' && !reviewed(NOT_FOR_THE_USER, `${name}: ${other.getText().slice(1, -1).replace(/\s+/g, ' ')}`)) {
+            judged.add(other);
+            scan.jsxTexts.push(`${at(n)}  ${other.getText()}`);
+          }
           if (!ts.isPropertyAccessExpression(other) || !SHOWN_TABLE_PROPERTY.test(other.name.text)) continue;
           const entry = `${name}: ${describeKey(other)}`;
           if (!reviewed(REVIEWED_DATA, entry) && !scan.shownTableTexts.includes(entry)) scan.shownTableTexts.push(entry);
@@ -448,6 +467,14 @@ function scanApplication(): Scan {
             if (!(text in HU)) scan.missingKeys.push(`${at(n)}  ${JSON.stringify(text)}`);
           } else {
             scan.attributeTexts.push(`${at(n)}  ${attribute}=${JSON.stringify(text)}`);
+          }
+        }
+        // A template with words of its own (title={`Open ${name}`}) is a text nobody can translate.
+        if (TEXT_ATTRIBUTE.test(attribute) && ts.isJsxExpression(n.initializer) && n.initializer.expression) {
+          for (const other of leavesOf(n.initializer.expression).others) {
+            if (!ts.isTemplateExpression(other) || wordsOf(other) === '') continue;
+            judged.add(other);
+            scan.attributeTexts.push(`${at(n)}  ${attribute}=${other.getText()}`);
           }
         }
       } else if (ts.isPropertyAssignment(n) && (ts.isIdentifier(n.name) || ts.isStringLiteralLike(n.name))) {
@@ -494,7 +521,9 @@ function scanApplication(): Scan {
         // The words of a template are its fixed parts: `${t('a')} · ${t('b')}` has no text of its own.
         const own = ts.isStringLiteralLike(n) ? n.text : [n.head.text, ...n.templateSpans.map((s) => s.literal.text)].join('0');
         const shown = (ts.isStringLiteralLike(n) ? n.text : n.getText().slice(1, -1)).replace(/\s+/g, ' ');
-        if (isSentence(own) && !(ts.isStringLiteralLike(n) && n.text in HU) && !reviewed(NOT_FOR_THE_USER, `${name}: ${shown}`)) scan.sentences.push(`${name}: ${shown}`);
+        // A template needs less to be a text: two words with a space between them (`${n} Sensor(s) created, ${m} updated`).
+        const worded = ts.isTemplateExpression(n) && !/^[<{[#/.&]|^https?:/.test(own.trim()) && /[A-Za-z]{3,}.* .*[A-Za-z]{3,}/.test(own);
+        if ((isSentence(own) || worded) && !(ts.isStringLiteralLike(n) && n.text in HU) && !reviewed(NOT_FOR_THE_USER, `${name}: ${shown}`)) scan.sentences.push(`${name}: ${shown}`);
       }
       ts.forEachChild(n, sentences);
     };
