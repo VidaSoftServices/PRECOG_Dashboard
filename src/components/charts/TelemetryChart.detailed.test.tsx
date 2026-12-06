@@ -5,6 +5,7 @@ import type { ChartData, ChartOptions } from 'chart.js';
 import { TelemetryChart, type TelemetrySeriesInput } from './TelemetryChart';
 import { plainLegendName, plainTooltipName } from './seriesNames';
 import type { TelemetryPoint } from '@/api/hooks/telemetry';
+import { setLanguage } from '@/lib/language';
 
 const drawn = vi.hoisted(() => ({ current: null as null | { data: ChartData<'line'>; options: ChartOptions<'line'> } }));
 // jsdom has no canvas: the drawing is replaced by a stub that records what would have been drawn.
@@ -140,6 +141,27 @@ describe('TelemetryChart detailedLimits (the Live Monitoring modal)', () => {
     const tooltip = drawn.current!.options.plugins!.tooltip as { filter: (item: { dataset: { label?: string } }) => boolean };
 
     expect(labels().filter((l) => tooltip.filter({ dataset: { label: String(l) } }))).toEqual(['Pump Target', 'Pump']);
+  });
+
+  it('keeps Actual and Target in the hover tooltip and names them in Hungarian when the language is Hungarian', () => {
+    setLanguage('hu');
+    try {
+      renderDetailed([lowerIsBetter()], { plainTooltip: true });
+      const tooltip = drawn.current!.options.plugins!.tooltip as {
+        filter: (item: { dataset: { label?: string } }) => boolean;
+        callbacks: { label: (context: { dataset: { label?: string }; parsed: { y: number }; formattedValue: string }) => string };
+      };
+
+      // The lines are named in Hungarian, so the tooltip has to recognise the Hungarian name of the target line.
+      expect(labels().slice(0, 3)).toEqual(['Pump Célérték', 'Pump Tűrés', 'Pump']);
+      expect(labels().filter((l) => tooltip.filter({ dataset: { label: String(l) } }))).toEqual(['Pump Célérték', 'Pump']);
+      expect(tooltip.callbacks.label({ dataset: { label: 'Pump' }, parsed: { y: 1.7 }, formattedValue: '1.7' })).toMatch(/^Aktuális: /);
+      expect(tooltip.callbacks.label({ dataset: { label: 'Pump Célérték' }, parsed: { y: 2 }, formattedValue: '2' })).toMatch(/^Célérték: /);
+      expect(plainLegendName([{ label: 'Pump' }], 'Pump')).toBe('Aktuális');
+      expect(plainLegendName([{ label: 'Pump' }], 'Pump Célérték')).toBe('Célérték');
+    } finally {
+      setLanguage('en');
+    }
   });
 });
 
