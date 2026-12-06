@@ -14,3 +14,7 @@ The text below was moved verbatim from `CLAUDE.md` (Dashboard) on 2026-11-19; da
 
 - 2026-11-27 (the user's rule; replaces the 2026-11-25 "Device ID" version): every downloaded file about a Device ends with the Device's **name** after the number, e.g. `aggregation-device-1-Test_Device.csv`, `sensors-device-2-KS4.csv` (also setpoints, descriptions, the Sensor ID map and "Export sensor for hardware"). `deviceFilePart` (`src/lib/deviceFileName.ts`): letters (accented too), digits, `.`, `_`, `-` stay, anything else becomes `_`, at most 60 characters; an unnamed Device uses its Device ID. The two empty templates keep their fixed names.
 - 2026-11-25: in the Descriptions dialog the template sentence stands on its own line and "Template: pump", "Template: fan" (and the formatting legend button) sit in one row below it.
+
+## The description on the Issue page (2026-12-06)
+
+Besides the enlarged chart and Smart Analytics, the Issue page shows the part of the description from "Can point to" / "Mire utalhat" while the Issue has no text of its own (see `issues.md`, "What a change of the indicator can point to"). Keep that heading when writing a description: without it the Issue page shows the whole text.

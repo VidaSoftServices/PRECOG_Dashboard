@@ -12,6 +12,8 @@ export const HU_ANALYSIS: Record<string, string> = {
   'High risk of not meeting target due to engine instability. Assess risks and prepare actions.':
     'Nagy a kockázata, hogy a célérték nem teljesül, mert a működés instabil. Mérje fel a kockázatot, és készítsen elő intézkedéseket.',
   'What the analysis found': 'Amit az elemzés talált',
+  'What a change of this indicator can point to': 'Mire utalhat ennek a mutatónak a változása',
+  "From the indicator's description: possibilities to check, not findings.": 'A mutató leírásából: ellenőrizendő lehetőségek, nem megállapítások.',
   'Nobody has written a text for this Issue yet and it matched no known fault. This is what the calculation itself reported.':
     'Ehhez az Issue-hoz még senki nem írt szöveget, és ismert hibával sem egyezett. Ezt jelezte maga a számítás.',
   'Automatic summary (written by Ollama, sent with the notification e-mail)': 'Automatikus összefoglaló (az Ollama írta, az értesítő e-mailben is ez ment ki)',

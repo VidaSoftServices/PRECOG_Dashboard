@@ -155,3 +155,11 @@ Done on request overnight, read-only, from the stored data of AHU1, KS4 and KS5 
 - A Reader sees both (read-only texts); nothing new can be edited.
 
 Tests: `issueMessage.test.ts` (the sentences are split in order, an unknown part is kept, the Hungarian text), `IssueDetailPage.test.tsx` (the analysis text is shown without a feedback text and hidden with one, in Hungarian, and the automatic summary).
+
+## What a change of the indicator can point to (2026-12-06)
+
+While an Issue has no text of its own (nobody wrote one and no known fault matched), the Issue page shows, under "What the analysis found", the field **"What a change of this indicator can point to"** with the hint "From the indicator's description: possibilities to check, not findings.". Its content is the Sensor's stored description in the chosen language (English when there is none in that language) from the heading "Can point to" / "Mire utalhat" to the end of that part of the description, so "Evaluate together with" and "Limitations" of the description templates come along (`suspicionSection`, `src/lib/descriptionSection.ts`); a description without such a heading is shown whole. It is read with `useSensorDescriptions` only while the Issue has no text; a Sensor without a description shows nothing. The whole description is still beside the enlarged chart.
+
+The API's automatic summary of such an Issue names the same possibilities (see the API's `issues.md`, "An Issue that resembles no stored fault").
+
+Tests: `descriptionSection.test.ts`, `IssueDetailPage.test.tsx` (the part from "Can point to" is shown, Hungarian in Hungarian, not read while the Issue has its own text).

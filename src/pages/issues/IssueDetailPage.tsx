@@ -54,6 +54,9 @@ import type { IssueReviewState } from '@/api/domainTypes';
 import { useLanguage, useT } from '@/lib/language';
 import { localizedIssueMessage, localizedSystemMessage, type IssueMessages } from '@/lib/issueMessage';
 import { IssueAnalysisCard, type IssueAnalysis } from './IssueAnalysisCard';
+import { MarkdownText } from '@/components/SensorDescription';
+import { useSensorDescriptions } from '@/lib/useSensorDescriptions';
+import { suspicionSection } from '@/lib/descriptionSection';
 
 /** How many buckets of the Issue's level are drawn before and after the Issue itself, for context. */
 const CONTEXT_BUCKETS_BEFORE = 30;
@@ -300,6 +303,11 @@ export function IssueDetailPage() {
   const systemMessage = localizedSystemMessage(issueMessages.sysMessage, t);
   const primarySensorId = issueQuery.data?.primarySensorId ?? issueQuery.data?.sensorIds?.[0];
   const primarySensor = sensorsQuery.data?.find((s) => s.id === primarySensorId);
+  // No text yet and no known fault matched: what the indicator's own description says a change of it can point to (read only then).
+  const indicatorDescription = useSensorDescriptions(
+    [{ deviceId: issueQuery.data?.deviceId, sensorId: primarySensorId ?? undefined, sensorName: primarySensor?.externalSensorId }],
+    issueQuery.data !== undefined && !shownMessage,
+  )[0]?.row.description;
   const family = familyFor((deviceQuery.data?.applicationMode as 'continuous' | 'periodic') ?? 'continuous', primarySensor?.direction);
   // An Issue raised by an aggregation level (a daily one, say) is evidenced by THAT level's buckets: the chart draws them (with the context before the Issue), not the raw readings.
   const sourcePolicyId = issueQuery.data?.sourceAggregationPolicyId ?? undefined;
@@ -403,6 +411,16 @@ export function IssueDetailPage() {
                 hint={t('Nobody has written a text for this Issue yet and it matched no known fault. This is what the calculation itself reported.')}
               >
                 <Text data-testid="issue-system-message">{systemMessage}</Text>
+              </Field>
+            )}
+            {!shownMessage && indicatorDescription && (
+              <Field
+                label={t('What a change of this indicator can point to')}
+                hint={t("From the indicator's description: possibilities to check, not findings.")}
+              >
+                <div data-testid="issue-indicator-description">
+                  <MarkdownText text={suspicionSection(indicatorDescription)} />
+                </div>
               </Field>
             )}
             {isAdmin ? (

@@ -20,3 +20,15 @@ The Sensors header of the Device page (Admin only) now reads, left to right: **A
 - Tests: `sensorExport.test.ts`, `setpointSheet.test.ts` (export format, parsing and every validation, the sync plan: unchanged / deleted / replaced / created / not-in-sheet untouched / empty row deletes all), `ManageSetpointsDialog.test.tsx`, `DeleteSetpointsDialog.test.tsx`, `ExportAllSensorsButton.test.tsx`; checked in a real Chromium with a mocked API (header layout, downloads, preview, delete dialog).
 
 - 2026-11-27 (the user's rule; replaces the 2026-11-25 "Device ID" version): every downloaded file about a Device ends with the Device's **name** after the number, e.g. `aggregation-device-1-Test_Device.csv`, `sensors-device-2-KS4.csv` (also setpoints, descriptions, the Sensor ID map and "Export sensor for hardware"). `deviceFilePart` (`src/lib/deviceFileName.ts`): letters (accented too), digits, `.`, `_`, `-` stay, anything else becomes `_`, at most 60 characters; an unnamed Device uses its Device ID. The two empty templates keep their fixed names.
+
+## What Target and Tolerance mean: the failure line (the user's rule, 2026-12-06)
+
+**Target + Tolerance is the level of an actual, critical failure.** A machine that still works must not be above it. A value above the **Target** is acceptable only when the data shows a deterioration that really points to a fault: then the Issue (the Target rule raises it at once) is the wanted signal and the value sits between the Target and the failure line.
+
+How the proposals keep it (`tools/indicator_tuning` in the API repository):
+
+- The usual case: the Target itself is above everything the indicator has shown (1.3 x the largest hourly maximum, or 2 x / 4 x the baseline), so the failure line is above it too.
+- A Target taken from a healthy sister machine because the Device already runs above it (KS4 acceleration RMS X / Y, Target from KS5): the Tolerance is set so that Target + Tolerance = 1.3 x the largest hourly P95 the working machine has shown. On production since 2026-12-06 18:55 UTC: X Target 0.63, Tolerance 0.63 (failure line 1.26; largest hourly P95 0.97); Y Target 0.45, Tolerance 1.43 (failure line 1.88; largest hourly P95 1.45). Before, the Tolerances were the sister pump's (0.095 / 0.067) and nearly every bucket was above Target + Tolerance although the pump works. Evidence that "above the Target" is justified there: KS4 Y is about 5 times and X about 2.3 times the identical KS5, and the Y daily average rose from 0.85 (2026-10-30) to 1.27 (2026-12-01).
+- `sensor_temperature_max_*`: Target 60, Tolerance 60 (see `aggregation.md`, "The evening decisions of 2026-12-06").
+
+The Tolerance has two more roles in the analysis, both milder with a larger value: the trend rule counts a step only when it is at least 5 % of the Tolerance, and a statistics-only alert counts only when the value is at least the Tolerance away from the window average. With the large Tolerance of the two KS4 indicators those two rules are therefore quiet; the Target rule still raises the Issue.

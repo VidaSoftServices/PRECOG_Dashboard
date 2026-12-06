@@ -26,6 +26,7 @@ const ISSUE = {
 };
 
 const requested: string[] = [];
+let descriptions: unknown[] = [];
 
 function mockApi(issue: Record<string, unknown> = ISSUE, rawReference = false) {
   fetchMock().mockImplementation(async (input: RequestInfo | URL) => {
@@ -45,6 +46,7 @@ function mockApi(issue: Record<string, unknown> = ISSUE, rawReference = false) {
     else if (path === '/api/Devices/1/Sensors') body = [{ id: 11, name: 'Vibration X', externalSensorId: 'vx', direction: 'lowerisbetter', enabled: true }];
     else if (path === '/api/Continuous/PeriodRange') body = [{ sensorId: 11, period: 150, measured: '2026-11-19T10:02:00Z', actual: 2, anomaly: 2, ...(rawReference ? { target: 1.5, tolerance: 0.2 } : {}) }];
     else if (path === '/api/Devices/1/Maintenances') body = { items: [] };
+    else if (path === '/api/Devices/1/Sensors/11/Descriptions') body = descriptions;
     else if (path === '/api/User/GetUserDetails') body = { isCompanyAdmin: true, hasAuthorizedCompany: true, userName: 'admin' };
     return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
   });
@@ -148,6 +150,7 @@ describe('IssueDetailPage texts: an Issue is never without one', { timeout: 20_0
     authStore.clearSession();
     setLanguage('en');
     requested.length = 0;
+    descriptions = [];
     window.matchMedia = ((query: string) => ({
       matches: false, media: query, onchange: null, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false,
     })) as unknown as typeof window.matchMedia;
@@ -174,6 +177,37 @@ describe('IssueDetailPage texts: an Issue is never without one', { timeout: 20_0
     setLanguage('en');
   });
 
+  it('shows what the description of the indicator says a change can point to (the part from "Can point to")', async () => {
+    descriptions = [
+      { sensorId: 11, language: 'en', description: '## Vibration X\n\nGeneral text.\n\n### Can point to\n- bearing wear\n- cavitation\n\n### Limitations\nNot a diagnosis.' },
+      { sensorId: 11, language: 'hu', description: '## Rezgés X\n\nÁltalános szöveg.\n\n### Mire utalhat\n- csapágykopás\n- kavitáció' },
+    ];
+    mockApi({ ...ISSUE, message: null, sysMessage: SYS });
+    renderPage();
+
+    const part = await screen.findByTestId('issue-indicator-description');
+    expect(screen.getByText('What a change of this indicator can point to')).toBeInTheDocument();
+    expect(within(part).getByRole('heading', { name: 'Can point to' })).toBeInTheDocument();
+    expect(within(part).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['bearing wear', 'cavitation']);
+    expect(part).toHaveTextContent('Not a diagnosis.');
+    expect(part).not.toHaveTextContent('General text.');
+  });
+
+  it('the description part is Hungarian when the language is Hungarian', async () => {
+    setLanguage('hu');
+    descriptions = [
+      { sensorId: 11, language: 'en', description: '### Can point to\n- bearing wear' },
+      { sensorId: 11, language: 'hu', description: '### Mire utalhat\n- csapágykopás' },
+    ];
+    mockApi({ ...ISSUE, message: null, sysMessage: SYS });
+    renderPage();
+
+    const part = await screen.findByTestId('issue-indicator-description');
+    expect(part).toHaveTextContent('csapágykopás');
+    expect(screen.getByText('Mire utalhat ennek a mutatónak a változása')).toBeInTheDocument();
+    setLanguage('en');
+  });
+
   it('an Issue that has a message shows the message, not the sentence of the calculation; without a summary there is no summary text', async () => {
     mockApi({ ...ISSUE, sysMessage: SYS });
     renderPage();
@@ -181,5 +215,7 @@ describe('IssueDetailPage texts: an Issue is never without one', { timeout: 20_0
     expect(await screen.findByDisplayValue('Vibration rose')).toBeInTheDocument();
     expect(screen.queryByTestId('issue-system-message')).toBeNull();
     expect(screen.queryByTestId('issue-automatic-summary')).toBeNull();
+    expect(screen.queryByTestId('issue-indicator-description')).toBeNull();
+    expect(requested).not.toContain('/api/Devices/1/Sensors/11/Descriptions'); // not read while the Issue has its own text
   });
 });
