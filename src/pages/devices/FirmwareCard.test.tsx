@@ -153,7 +153,8 @@ describe('FirmwareCard', { timeout: 40_000 }, () => {
     const otherRow = rows.find((r) => within(r).queryByText('1.0.0') && within(r).queryByText('Delete'))!;
     await user.click(within(otherRow).getByRole('button', { name: 'Delete' }));
     const dialog = await screen.findByRole('dialog');
-    await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
+    // Waited for: for a moment after it opens the dialog is still marked aria-hidden by the focus trap, and its buttons cannot be found by role.
+    await user.click(await within(dialog).findByRole('button', { name: 'Delete' }));
     await waitFor(() => expect(sent.some((s) => s.method === 'DELETE' && s.url.endsWith('/api/Devices/4/Firmware/Releases/1'))).toBe(true));
   });
 
