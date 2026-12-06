@@ -551,8 +551,10 @@ function DeviceComparisonAnalytics({ deviceIdA, deviceIdB, start, end, showTarge
   const aggB = useAggregatedPoints({ deviceId: deviceIdB, sensorId: effectiveSensorB, policyId: levelB?.policyId, range: { startDate: widenedB.startDate, endDate: widenedB.endDate }, enabled: levelB !== undefined, refetchMs: 30_000 });
   const dataB = levelB ? aggB : rawB;
 
+  // The proof of THIS pair: the stream from Sensor A to Sensor B. (Until 2026-12-06 a stream of either Sensor counted - A mapped to another
+  // Sensor of Device B, say - so a pair nobody had proven could lose its "Not proven compatible" notice.)
   const stream = compatibility.data?.streams?.find(
-    (s) => s.sourceSensorId === effectiveSensorA || s.targetSensorId === effectiveSensorB,
+    (s) => s.sourceSensorId === effectiveSensorA && s.targetSensorId === effectiveSensorB,
   );
   const provenCompatible = compatibility.data?.fullyCompatible || stream?.compatible;
 

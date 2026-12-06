@@ -646,6 +646,29 @@ describe('SmartAnalyticsPage and hidden Sensors', { timeout: 40_000 }, () => {
     expect(screen.queryByText('Not proven compatible')).not.toBeInTheDocument();
   });
 
+  it('two-Device comparison: a proof of another pair (the same Sensor mapped elsewhere) does not remove the notice', async () => {
+    // Sensor 1 of Fan 1 is proven compatible with Sensor 12 of Fan 2 - not with Sensor 11, the one compared here.
+    mockApi(
+      { 4: [sensor(1, 'Vibration X')], 5: [sensor(11, 'Vibration X')] },
+      { fullyCompatible: false, streams: [{ sourceSensorId: 1, targetSensorId: 12, compatible: true, failures: [] }] },
+    );
+    await openComparison();
+
+    expect(await screen.findAllByRole('button', { name: /Enlarge chart/ })).toHaveLength(1);
+    expect(screen.getByText('Not proven compatible')).toBeInTheDocument();
+  });
+
+  it('two-Device comparison: the proof of exactly this pair removes the notice', async () => {
+    mockApi(
+      { 4: [sensor(1, 'Vibration X')], 5: [sensor(11, 'Vibration X')] },
+      { fullyCompatible: false, streams: [{ sourceSensorId: 1, targetSensorId: 11, compatible: true, failures: [] }] },
+    );
+    await openComparison();
+
+    expect(await screen.findAllByRole('button', { name: /Enlarge chart/ })).toHaveLength(1);
+    expect(screen.queryByText('Not proven compatible')).not.toBeInTheDocument();
+  });
+
   it('two-Device comparison: Sensors with different units still share one chart, and a notice says nothing is converted', async () => {
     mockApi({
       4: [{ ...sensor(1, 'Velocity'), unitCode: 'mm/s', unitLabel: 'mm/s' }],

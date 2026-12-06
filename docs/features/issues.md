@@ -163,3 +163,7 @@ While an Issue has no text of its own (nobody wrote one and no known fault match
 The API's automatic summary of such an Issue names the same possibilities (see the API's `issues.md`, "An Issue that resembles no stored fault").
 
 Tests: `descriptionSection.test.ts`, `IssueDetailPage.test.tsx` (the part from "Can point to" is shown, Hungarian in Hungarian, not read while the Issue has its own text).
+
+## "Make canonical" (API fix, 2026-12-06)
+
+The "Make canonical" button of a group member's row always showed the API's 409 ("already belongs to another group"): the API refused a member of the very group being reassigned. Fixed in the API (see its `issues.md`); the Dashboard's call is unchanged.
