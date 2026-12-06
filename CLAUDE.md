@@ -578,9 +578,14 @@ client-supplied Period.
   only in `DevicePrincipalPage.tsx`'s local dialog state, copy button +
   persistent warning, discarded on close.
 - **Rotation/revocation**: `useRotateDevicePrincipalCredential`/
-  `useRevokeDevicePrincipalCredential` — both take effect immediately
-  against the database (the API re-validates on every request, not just
-  signature validity), even against an already-issued unexpired token.
+  `useRevokeDevicePrincipalCredential`. A **revocation** (and disabling
+  the principal or its Device) takes effect immediately against the
+  database (the API re-validates on every request, not just signature
+  validity), even against an already-issued unexpired token. A
+  **rotation** only adds a new credential beside the old one: the old
+  Secret and the tokens issued from it keep working until that credential
+  is revoked (tested in the API, 2026-12-06:
+  `DevicePrincipalLifecycleApiTests`).
 - **Safe rendering**: covered above under "no raw HTML."
 - **Environment variables**: `VITE_API_BASE_URL` only, documented in
   `.env.example` with no real value; `.env` is gitignored.
