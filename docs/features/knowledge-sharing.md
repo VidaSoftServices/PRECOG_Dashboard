@@ -32,3 +32,13 @@ it never itself approves a share, remaps a Sensor, classifies an Issue,
 groups Issues, or triggers training; it only offers an Admin-only link
 *into* the separate Knowledge Sharing workflow with the two Devices
 prefilled.
+
+## Sharing between two Vibration_Duo Devices: what works today (verified in the API, 2026-12-06 night)
+
+No Dashboard code changed. Tested end to end in the API (`KnowledgeShareVibrationDuoTests`; details in the API's `docs/features/knowledge-sharing.md`):
+
+- **Raw calculation off on every Sensor (the production configuration): no share can be created.** The compatibility check and the create call answer `400` "Knowledge sharing maps raw readings: both Devices need at least one Sensor with the raw calculation switched on." This is deliberate: sharing maps raw streams only.
+- **Raw calculation on, SensorTypes as the Vibration_Duo sheet writes them: the share cannot be approved.** The mean and the maximum metric of one quantity share a SensorType, so every pairing is "Ambiguous" and the approval is refused by the 100 % coverage rule. There is no way to choose a pairing by hand.
+- **Raw calculation on and a SensorType of its own for every Sensor: the whole flow works** (compatibility 100 %, approval, Issue selection, the target's retraining, the model query ranks the shared Issue).
+
+Sharing the aggregation levels (what two Devices with the raw calculation off would need) is not built; it is an owner decision.

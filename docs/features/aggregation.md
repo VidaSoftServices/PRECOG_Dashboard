@@ -83,3 +83,10 @@ For a limit that must never be crossed (the sensor temperature: 60 degrees) no s
 ## Late data: a closed bucket whose value changes is evaluated once more (API fix, 2026-12-06)
 
 A bucket of an aggregation level that had closed and was evaluated kept its verdict even when readings arriving later (a Device that uploads minutes behind) changed its value; the chart then showed a value above the Target without its anomaly mark. The API now evaluates such a bucket once more (see the API's `aggregation.md`). Nothing changed in the Dashboard.
+
+## A closed bucket is final only after its Issue step; a reading dated in the future (API fixes, 2026-12-06 night)
+
+No Dashboard code changed. Details and tests are in the API's `docs/features/aggregation.md`.
+
+- All levels of a Device with the same time scale close at the same instant and are evaluated side by side. Their bucket used to be marked final before the Issue was stored, so when the Issue step failed (the same Issue number taken by another Sensor at that moment, a database failure, an API restart) the bucket was never looked at again: eight Sensors whose daily bucket closed anomalous together got one Issue. The bucket is now final only after its Issue step; a failed evaluation is simply done again.
+- A reading dated in the future (a Device with a wrong clock) does not disturb the levels: no bucket closes early and later readings are not treated as late. On the raw level it used to stop the Sensor's analysis until the clock reached that instant; that is fixed.

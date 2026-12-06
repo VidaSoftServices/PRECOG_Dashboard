@@ -41,3 +41,11 @@ browsing isn't currently possible, rather than a fabricated history list.
 ## Aggregation levels are trained (2026-11-27)
 
 An API change (see the API's `training.md`): the calculated aggregation levels that signalled for a reviewed Issue are part of the model, also for Sensors whose raw calculation is off. Switching a level's Calculate schedules retraining. No Dashboard change.
+
+## Raw calculation off on every Sensor: what builds a model (verified in the API, 2026-12-06 night)
+
+No Dashboard code changed. Tested end to end in the API (`LevelOnlyModelTrainingTests`; details in the API's `docs/features/training.md`):
+
+- Reviewing an Issue of an aggregation level creates the TrainingRequest (reason `IssueReviewed`); it names no Sensors. Opening an Issue schedules nothing, and nothing is time-based: until an Admin has reviewed Issues, a Device has no model.
+- The first model needs **two** reviewed canonical Issues. The request created by the very first review ends as Failed with "Insufficient reviewed canonical Issues to train (found 1, need at least 2)" - the Training page shows it as a failed request, which is correct but can look like a fault.
+- The model holds one block per level that signalled for a reviewed Issue; "Request retraining" builds the next version the same way, and the model query ranks the reviewed Issue.

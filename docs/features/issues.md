@@ -178,3 +178,12 @@ Tests: `issueMessage.test.ts` (`localizedBaseFeedback`), `IssueDetailPage.test.t
 ## "Make canonical" (API fix, 2026-12-06)
 
 The "Make canonical" button of a group member's row always showed the API's 409 ("already belongs to another group"): the API refused a member of the very group being reassigned. Fixed in the API (see its `issues.md`); the Dashboard's call is unchanged.
+
+## Review, category and suggestion refusals; an Issue is not lost (API fixes, 2026-12-06 night)
+
+No Dashboard code changed; the pages show these answers through the usual `ErrorState` path. Details and tests are in the API's `docs/features/issues.md`.
+
+- `POST /api/Issue/{id}/Review` accepts only the three state names (a number or a comma list is `400`; it used to be stored). The Dashboard always sent a name.
+- The legacy `Confirmed` field of `PUT /api/Issue/{id}` no longer reviews a non-canonical group member (`400`, as the Review endpoint). The Dashboard does not send `Confirmed`.
+- `PUT /api/Issue/{id}/Category` with the category the Issue already has is a true no-op (nothing rewritten, nothing audited). A category name over 120 or a description over 500 characters is `400` (it was a `500`). Accepting a category suggestion for an Issue that has meanwhile become a group member is `400`; the suggestion can still be rejected.
+- An Issue is no longer lost when it could not be stored at the first attempt: levels of one Device that close at the same instant took the same Issue number, and all but one stayed without their Issue (see `aggregation.md`).
