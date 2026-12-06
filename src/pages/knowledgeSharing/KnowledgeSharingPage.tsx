@@ -66,7 +66,7 @@ function ShareCard({ share }: { share: KnowledgeShareDto }) {
           {t('Device')}{' '}{share.sourceDeviceId} {t('→ Device')}{' '}{share.targetDeviceId} (v{share.version})
         </Body1Strong>
         <Badge appearance="tint" color={share.status === 'Approved' ? 'success' : share.status === 'Revoked' ? 'subtle' : 'warning'}>
-          {share.status}
+          {share.status ? t(share.status) : ''}
         </Badge>
       </div>
 
@@ -85,7 +85,7 @@ function ShareCard({ share }: { share: KnowledgeShareDto }) {
             {t('Sensor')}{' '}{map.sourceSensorId} → {map.targetSensorId} ({map.normalizedSensorType})
           </Text>
           <Badge appearance="tint" color={map.currentlyCompatible ? 'success' : 'danger'}>
-            {map.currentlyCompatible ? 'compatible' : (map.compatibilityIssues ?? []).join(', ') || 'incompatible'}
+            {map.currentlyCompatible ? t('compatible') : (map.compatibilityIssues ?? []).join(', ') || t('incompatible')}
           </Badge>
         </div>
       ))}

@@ -240,7 +240,6 @@ export const HU_DEVICES: Record<string, string> = {
   'is ignored. A level a Sensor already has gets the sheet’s settings (listed as Updated).': 'oszlop figyelmen kívül marad. Ha a szenzornak már van ilyen szintje, megkapja a lap beállításait (Frissítve-ként jelenik meg).',
   'calculate': 'calculate',
   'AggregationFunction': 'AggregationFunction',
-  'Level': 'Level',
   'MinEvaluation': 'MinEvaluation',
   'MinIssueScore': 'MinIssueScore',
   'SensorName': 'SensorName',

@@ -1,8 +1,9 @@
+import { tr } from '@/lib/language';
 import { SCALES } from '@/lib/sensorImport';
 
 /**
  * The values the "New aggregation level" form offers - only what the API knows (Enums.TimeScale, Enums.AggregationFunction),
- * so nothing is typed by hand. `value` is the enum name the API parses; `label` is what the person reads.
+ * so nothing is typed by hand. `value` is the enum name the API parses; `label` is what the person reads: an English key, shown with t().
  *
  * Not offered, on purpose: the API also knows 1 millisecond and 1 second, but the shortest slice wanted is 15 seconds; the "Native" time scale and the "Raw" function (together with the data key Actual they identify a
  * Sensor's raw/base level, which the API creates with the Sensor itself), and any data key other than Actual (only measured
@@ -85,5 +86,5 @@ export function timeZoneOptions(current?: string | null): Option[] {
   const fallback = ['Europe/London', 'Europe/Berlin', 'America/New_York', 'Asia/Tokyo'];
   const all = [...pinned, ...(rest.length > 0 ? rest : fallback)];
   if (current && !all.includes(current)) all.splice(2, 0, current);
-  return all.map((value) => ({ value, label: value === DEFAULT_DEVICE_TIME_ZONE ? `${value} (default)` : value }));
+  return all.map((value) => ({ value, label: value === DEFAULT_DEVICE_TIME_ZONE ? tr('{0} (default)', value) : value }));
 }

@@ -1,4 +1,4 @@
-import type { Language } from './language';
+import { tr, type Language } from './language';
 import { detectDelimiter, normalizeHeader, splitDelimited } from './sensorImport';
 
 /**
@@ -62,7 +62,7 @@ export function parseDescriptionSheet(text: string): ParsedDescriptions {
   const issues: DescriptionIssue[] = [];
   const clean = text.startsWith(BOM) ? text.slice(1) : text;
   const firstLine = clean.split(/\r\n|\n|\r/, 1)[0] ?? '';
-  if (firstLine.trim() === '') return { rows: [], issues: [{ line: 1, message: 'The sheet is empty.' }], ignoredColumns: [] };
+  if (firstLine.trim() === '') return { rows: [], issues: [{ line: 1, message: tr('The sheet is empty.') }], ignoredColumns: [] };
 
   const table = splitDelimited(clean, detectDelimiter(firstLine));
   const header = table[0] ?? [];
@@ -75,10 +75,10 @@ export function parseDescriptionSheet(text: string): ParsedDescriptions {
   });
 
   if (!index.has('sensorName')) {
-    return { rows: [], issues: [{ line: 1, message: 'The first row must be a header with a "sensorName" column (the Sensor\'s external id).' }], ignoredColumns };
+    return { rows: [], issues: [{ line: 1, message: tr('The first row must be a header with a "sensorName" column (the Sensor\'s external id).') }], ignoredColumns };
   }
   if (!index.has('description')) {
-    return { rows: [], issues: [{ line: 1, message: 'The header needs a "description" column (the text shown at the indicator).' }], ignoredColumns };
+    return { rows: [], issues: [{ line: 1, message: tr('The header needs a "description" column (the text shown at the indicator).') }], ignoredColumns };
   }
   const nameAt = index.get('sensorName')!;
   const descriptionAt = index.get('description')!;
@@ -91,12 +91,12 @@ export function parseDescriptionSheet(text: string): ParsedDescriptions {
     if (cells.every((c) => c.trim() === '')) continue;
     const line = r + 1;
     if (rows.length >= MAX_DESCRIPTION_ROWS) {
-      issues.push({ line, message: `Too many rows - at most ${MAX_DESCRIPTION_ROWS} per sheet.` });
+      issues.push({ line, message: tr('Too many rows - at most {0} per sheet.', MAX_DESCRIPTION_ROWS) });
       break;
     }
     const sensorName = (cells[nameAt] ?? '').trim();
     if (sensorName === '') {
-      issues.push({ line, message: 'sensorName is empty.' });
+      issues.push({ line, message: tr('sensorName is empty.') });
       continue;
     }
     let language: Language = 'en';
@@ -104,7 +104,7 @@ export function parseDescriptionSheet(text: string): ParsedDescriptions {
       const raw = (cells[languageAt] ?? '').trim().toLowerCase();
       const parsedLanguage = LANGUAGE_VALUES[raw];
       if (raw !== '' && !parsedLanguage) {
-        issues.push({ line, message: `language "${raw}" is not understood - use EN or HU.` });
+        issues.push({ line, message: tr('language "{0}" is not understood - use EN or HU.', raw) });
         continue;
       }
       language = parsedLanguage ?? 'en';
@@ -112,17 +112,17 @@ export function parseDescriptionSheet(text: string): ParsedDescriptions {
     const key = `${sensorName}|${language}`;
     const previous = seen.get(key);
     if (previous !== undefined) {
-      issues.push({ line, message: `sensorName "${sensorName}" (${language.toUpperCase()}) is already on line ${previous}.` });
+      issues.push({ line, message: tr('sensorName "{0}" ({1}) is already on line {2}.', sensorName, language.toUpperCase(), previous) });
       continue;
     }
     // Line breaks inside the cell are the text's own; only the ends are trimmed.
     const description = (cells[descriptionAt] ?? '').replace(/\r\n?/g, '\n').trim();
     if (description === '') {
-      issues.push({ line, message: `"${sensorName}" has no description.` });
+      issues.push({ line, message: tr('"{0}" has no description.', sensorName) });
       continue;
     }
     if (description.length > MAX_DESCRIPTION_TEXT) {
-      issues.push({ line, message: `description of "${sensorName}" is longer than ${MAX_DESCRIPTION_TEXT} characters.` });
+      issues.push({ line, message: tr('description of "{0}" is longer than {1} characters.', sensorName, MAX_DESCRIPTION_TEXT) });
       continue;
     }
     seen.set(key, line);

@@ -10,7 +10,7 @@ import { useT } from '@/lib/language';
  *   1. a warning (what happens, that it cannot be undone) with a "Continue" button;
  *   2. the user has to TYPE the name exactly (case sensitive, not trimmed) - the confirm button stays disabled until it
  *      matches. The server checks the same name again, so the typed name is a second line of defence, not the only one.
- * The caller supplies the texts and performs the action in `onConfirm`; this component only owns the steps and the typed
+ * The caller supplies the texts as English keys (they are translated here) and performs the action in `onConfirm`; this component only owns the steps and the typed
  * value. Closing (Cancel / Escape) resets it, and is blocked while the action is running.
  */
 export function TypeNameConfirmDialog({
@@ -59,7 +59,7 @@ export function TypeNameConfirmDialog({
 
   if (step === 'warning') {
     return (
-      <ConfirmDialog open={open} title={warningTitle} intent="destructive" confirmLabel={continueLabel} onConfirm={() => setStep('confirm')} onCancel={close}>
+      <ConfirmDialog open={open} title={t(warningTitle)} intent="destructive" confirmLabel={continueLabel} onConfirm={() => setStep('confirm')} onCancel={close}>
         {warning}
       </ConfirmDialog>
     );
@@ -69,7 +69,7 @@ export function TypeNameConfirmDialog({
   return (
     <ConfirmDialog
       open={open}
-      title={confirmTitle}
+      title={t(confirmTitle)}
       intent="destructive"
       confirmLabel={confirmLabel}
       busy={busy}
@@ -78,10 +78,10 @@ export function TypeNameConfirmDialog({
       onCancel={close}
     >
       <Text block>
-        {confirmPrompt} <b>{expectedName}</b>
+        {t(confirmPrompt)} <b>{expectedName}</b>
       </Text>
       <Field
-        label={nameFieldLabel}
+        label={t(nameFieldLabel)}
         style={{ marginTop: tokens.spacingVerticalM }}
         validationState={typed !== '' && !matches ? 'error' : 'none'}
         validationMessage={typed !== '' && !matches ? t('Does not match the device name (case sensitive).') : undefined}

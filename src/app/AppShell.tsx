@@ -185,13 +185,13 @@ function ThemeMenu() {
       <MenuPopover>
         <MenuList>
           <MenuItemRadio name="theme" value="light" icon={<WeatherSunny24Regular />}>
-            Light
+            {t('Light')}
           </MenuItemRadio>
           <MenuItemRadio name="theme" value="dark" icon={<WeatherMoon24Regular />}>
-            Dark
+            {t('Dark')}
           </MenuItemRadio>
           <MenuItemRadio name="theme" value="system" icon={<DesktopFlow24Regular />}>
-            Match system
+            {t('Match system')}
           </MenuItemRadio>
         </MenuList>
       </MenuPopover>

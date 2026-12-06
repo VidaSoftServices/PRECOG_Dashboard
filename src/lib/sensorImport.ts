@@ -22,7 +22,10 @@
  * passed in as `ImportCatalog`) - this file contains no mapping from a metric name to a unit of its own, and never
  * corrects or guesses a value. (The sheet has no aggregation columns: long-term aggregation is set up per Sensor on its
  * Policies page.)
+ *
+ * The messages are written through tr(): the person reads them in the dialog, in the chosen language (the column names in them stay as they are).
  */
+import { tr } from '@/lib/language';
 
 /** Byte-order mark Excel puts in front of a UTF-8 file (and needs in front of ours to pick the right encoding). */
 const BOM = String.fromCharCode(0xfeff);
@@ -134,10 +137,10 @@ export function validateMetadata(externalSensorId: string, unitCode: string, cat
   const unitCodes = catalog.units.map((u) => u.code).join(', ');
   const unit = catalog.units.find((u) => u.code === unitCode);
 
-  if (unitCode === '') issues.push({ field: 'unitCode', value: '', message: `unitCode is required. Expected one of: ${unitCodes}.` });
-  else if (!unit) issues.push({ field: 'unitCode', value: unitCode, message: `Unknown unitCode. Expected one of: ${unitCodes}.` });
+  if (unitCode === '') issues.push({ field: 'unitCode', value: '', message: tr('unitCode is required. Expected one of: {0}.', unitCodes) });
+  else if (!unit) issues.push({ field: 'unitCode', value: unitCode, message: tr('Unknown unitCode. Expected one of: {0}.', unitCodes) });
   else if (unitCode !== known.unitCode) {
-    issues.push({ field: 'unitCode', value: unitCode, message: `'${externalSensorId}' is the known metric '${known.machineName}', whose unitCode is '${known.unitCode}'.` });
+    issues.push({ field: 'unitCode', value: unitCode, message: tr("'{0}' is the known metric '{1}', whose unitCode is '{2}'.", externalSensorId, known.machineName, known.unitCode) });
   }
   return issues;
 }
@@ -291,8 +294,8 @@ export function readSetpoint(
     if (raw === '') continue;
     anyFilled = true;
     const value = parseDecimal(raw);
-    if (value === null) fail(column, raw, `${column} "${raw}" must be a number.`);
-    else if (column.startsWith('tolerance') && value < 0) fail(column, raw, `${column} "${raw}" must not be negative.`);
+    if (value === null) fail(column, raw, tr('{0} "{1}" must be a number.', column, raw));
+    else if (column.startsWith('tolerance') && value < 0) fail(column, raw, tr('{0} "{1}" must not be negative.', column, raw));
     else values[column] = value;
   }
   if (!anyFilled) return undefined;
@@ -306,8 +309,8 @@ export function readSetpoint(
         column,
         cell(column),
         bidirectional
-          ? `${column} applies to lowerisbetter/higherisbetter Sensors; a bidirectional Sensor uses targetAbove/targetBelow and toleranceAbove/toleranceBelow.`
-          : `${column} applies to bidirectional Sensors only; this Sensor is ${direction} and uses target and tolerance.`,
+          ? tr('{0} applies to lowerisbetter/higherisbetter Sensors; a bidirectional Sensor uses targetAbove/targetBelow and toleranceAbove/toleranceBelow.', column)
+          : tr('{0} applies to bidirectional Sensors only; this Sensor is {1} and uses target and tolerance.', column, direction),
       );
       delete values[column];
     }
@@ -316,11 +319,11 @@ export function readSetpoint(
   if (!requireTarget) return values;
 
   if (bidirectional) {
-    if (values.targetAbove === undefined && values.targetBelow === undefined) fail('targetAbove', '', 'A bidirectional Sensor needs targetAbove and/or targetBelow when a setpoint is given.');
-    if (values.toleranceAbove !== undefined && values.targetAbove === undefined) fail('toleranceAbove', cell('toleranceAbove'), 'toleranceAbove needs targetAbove.');
-    if (values.toleranceBelow !== undefined && values.targetBelow === undefined) fail('toleranceBelow', cell('toleranceBelow'), 'toleranceBelow needs targetBelow.');
+    if (values.targetAbove === undefined && values.targetBelow === undefined) fail('targetAbove', '', tr('A bidirectional Sensor needs targetAbove and/or targetBelow when a setpoint is given.'));
+    if (values.toleranceAbove !== undefined && values.targetAbove === undefined) fail('toleranceAbove', cell('toleranceAbove'), tr('toleranceAbove needs targetAbove.'));
+    if (values.toleranceBelow !== undefined && values.targetBelow === undefined) fail('toleranceBelow', cell('toleranceBelow'), tr('toleranceBelow needs targetBelow.'));
   } else {
-    if (values.target === undefined) fail('target', '', `A ${direction} Sensor needs a target when a setpoint is given.`);
+    if (values.target === undefined) fail('target', '', tr('A {0} Sensor needs a target when a setpoint is given.', direction));
   }
   return values;
 }
@@ -417,7 +420,7 @@ export function parseSensorTable(
 
   // The unit / aggregation rules come from the API; without them nothing can be validated, so nothing is imported.
   if (!catalog) {
-    return { rows: [], fileErrors: ['The unit and aggregation catalog has not been loaded from the API, so the sheet cannot be validated yet.'], ignoredColumns: [] };
+    return { rows: [], fileErrors: [tr('The unit and aggregation catalog has not been loaded from the API, so the sheet cannot be validated yet.')], ignoredColumns: [] };
   }
 
   const firstLine = trimmed.split(/\r?\n/, 1)[0] ?? '';
@@ -435,14 +438,14 @@ export function parseSensorTable(
   });
 
   if (!columnIndex.has('externalSensorId')) {
-    fileErrors.push('The first row must be a header that contains a "sensorName" column (the Sensor externalSensorId).');
+    fileErrors.push(tr('The first row must be a header that contains a "sensorName" column (the Sensor externalSensorId).'));
     return { rows: [], fileErrors, ignoredColumns };
   }
 
   const dataRows = table.slice(1).map((cells, i) => ({ cells, line: i + 2 })).filter((r) => !isBlankRow(r.cells));
-  if (dataRows.length === 0) fileErrors.push('There are no Sensor rows below the header.');
+  if (dataRows.length === 0) fileErrors.push(tr('There are no Sensor rows below the header.'));
   if (dataRows.length > MAX_IMPORT_ROWS) {
-    fileErrors.push(`At most ${MAX_IMPORT_ROWS} Sensors can be imported at once (found ${dataRows.length}). Split the sheet.`);
+    fileErrors.push(tr('At most {0} Sensors can be imported at once (found {1}). Split the sheet.', MAX_IMPORT_ROWS, dataRows.length));
     return { rows: [], fileErrors, ignoredColumns };
   }
 
@@ -457,10 +460,10 @@ export function parseSensorTable(
     const fail = (field: string, value: string, message: string) => issues.push({ field, value, message });
 
     const externalSensorId = cell(cells, 'externalSensorId');
-    if (externalSensorId === '') fail('externalSensorId', '', 'sensorName is empty.');
+    if (externalSensorId === '') fail('externalSensorId', '', tr('sensorName is empty.'));
     const firstSeen = seen.get(externalSensorId.toLowerCase());
     if (externalSensorId !== '') {
-      if (firstSeen !== undefined) fail('externalSensorId', externalSensorId, `sensorName "${externalSensorId}" is repeated (first on line ${firstSeen}).`);
+      if (firstSeen !== undefined) fail('externalSensorId', externalSensorId, tr('sensorName "{0}" is repeated (first on line {1}).', externalSensorId, firstSeen));
       else seen.set(externalSensorId.toLowerCase(), line);
     }
 
@@ -481,31 +484,31 @@ export function parseSensorTable(
     // A new Sensor takes the dialog's defaults for empty cells; an existing one keeps what it has (nothing is "defaulted" over it).
     const directionRaw = cell(cells, 'direction') || (exists ? '' : defaults.direction);
     const direction = directionRaw === '' ? (current?.direction ?? null) : parseDirection(directionRaw);
-    if (!direction) fail('direction', directionRaw, `direction "${directionRaw}" must be lowerisbetter, higherisbetter or bidirectional.`);
+    if (!direction) fail('direction', directionRaw, tr('direction "{0}" must be lowerisbetter, higherisbetter or bidirectional.', directionRaw));
 
     const scaleRaw = cell(cells, 'rawScale') || (exists ? '' : defaults.rawScale);
     const rawScale = parseScale(scaleRaw);
-    if (!rawScale && !(exists && scaleRaw === '')) fail('rawScale', scaleRaw, scaleRaw === '' ? 'rawScale is missing (set a default or fill the column).' : `rawScale "${scaleRaw}" must be one of ${SCALES.join(', ')}.`);
+    if (!rawScale && !(exists && scaleRaw === '')) fail('rawScale', scaleRaw, scaleRaw === '' ? tr('rawScale is missing (set a default or fill the column).') : tr('rawScale "{0}" must be one of {1}.', scaleRaw, SCALES.join(', ')));
 
     const lookbackRaw = cell(cells, 'rawLookback') || (exists ? '' : defaults.rawLookback);
     const rawLookback = Number(lookbackRaw);
     if (!(exists && lookbackRaw === '') && (lookbackRaw === '' || !Number.isInteger(rawLookback) || rawLookback <= 0)) {
-      fail('rawLookback', lookbackRaw, lookbackRaw === '' ? 'rawLookback is missing (set a default or fill the column).' : `rawLookback "${lookbackRaw}" must be a whole number greater than zero.`);
+      fail('rawLookback', lookbackRaw, lookbackRaw === '' ? tr('rawLookback is missing (set a default or fill the column).') : tr('rawLookback "{0}" must be a whole number greater than zero.', lookbackRaw));
     }
 
     const minScoreRaw = cell(cells, 'rawMinIssueScore') || (exists ? '' : defaults.rawMinIssueScore);
     const rawMinIssueScore = minScoreRaw === '' ? 1 : Number(minScoreRaw);
     if (!Number.isInteger(rawMinIssueScore) || rawMinIssueScore < 0 || rawMinIssueScore > 32767) {
-      fail('rawMinIssueScore', minScoreRaw, `rawMinIssueScore "${minScoreRaw}" must be a whole number from 0 to 32767.`);
+      fail('rawMinIssueScore', minScoreRaw, tr('rawMinIssueScore "{0}" must be a whole number from 0 to 32767.', minScoreRaw));
     }
 
     const processingRaw = cell(cells, 'processingEnabled');
     const processingParsed = processingRaw === '' ? defaults.processingEnabled : parseBoolean(processingRaw);
-    if (processingParsed === null) fail('Calculate', processingRaw, `Calculate "${processingRaw}" must be true or false (also 1/0, yes/no, on/off, igen/nem).`);
+    if (processingParsed === null) fail('Calculate', processingRaw, tr('Calculate "{0}" must be true or false (also 1/0, yes/no, on/off, igen/nem).', processingRaw));
 
     const visibleRaw = cell(cells, 'visible');
     const visibleParsed = visibleRaw === '' ? defaults.visible : parseBoolean(visibleRaw);
-    if (visibleParsed === null) fail('Visible', visibleRaw, `Visible "${visibleRaw}" must be true or false (also 1/0, yes/no, on/off, igen/nem).`);
+    if (visibleParsed === null) fail('Visible', visibleRaw, tr('Visible "{0}" must be true or false (also 1/0, yes/no, on/off, igen/nem).', visibleRaw));
 
     const setpoint = readSetpoint((column) => cell(cells, column), direction, fail, !exists);
 
@@ -514,7 +517,7 @@ export function parseSensorTable(
     const unitCode = cell(cells, 'unitCode');
     for (const [column, value] of [['externalSensorId', externalSensorId], ['name', name], ['sensorType', sensorType], ['unitCode', unitCode]] as const) {
       const max = MAX_LENGTH[column];
-      if (max !== undefined && value.length > max) fail(column, value, `${COLUMN_LABEL[column] ?? column} is longer than ${max} characters.`);
+      if (max !== undefined && value.length > max) fail(column, value, tr('{0} is longer than {1} characters.', COLUMN_LABEL[column] ?? column, max));
     }
 
     // The unit of a known metric is judged when it is given - and always for a new Sensor. An existing Sensor with an empty unit cell keeps its unit.
@@ -616,11 +619,11 @@ export function mergeSetpoint(
   }
 
   if (bidirectional) {
-    if (merged.targetAbove === undefined && merged.targetBelow === undefined) return { kind: 'invalid', message: 'The Sensor has no targetAbove/targetBelow yet - give at least one of them.' };
-    if (merged.toleranceAbove !== undefined && merged.targetAbove === undefined) return { kind: 'invalid', message: 'toleranceAbove needs targetAbove, which the Sensor does not have yet.' };
-    if (merged.toleranceBelow !== undefined && merged.targetBelow === undefined) return { kind: 'invalid', message: 'toleranceBelow needs targetBelow, which the Sensor does not have yet.' };
+    if (merged.targetAbove === undefined && merged.targetBelow === undefined) return { kind: 'invalid', message: tr('The Sensor has no targetAbove/targetBelow yet - give at least one of them.') };
+    if (merged.toleranceAbove !== undefined && merged.targetAbove === undefined) return { kind: 'invalid', message: tr('toleranceAbove needs targetAbove, which the Sensor does not have yet.') };
+    if (merged.toleranceBelow !== undefined && merged.targetBelow === undefined) return { kind: 'invalid', message: tr('toleranceBelow needs targetBelow, which the Sensor does not have yet.') };
   } else if (merged.target === undefined) {
-    return { kind: 'invalid', message: `The Sensor has no target yet - a ${direction} Sensor needs a target before a tolerance can be set.` };
+    return { kind: 'invalid', message: tr('The Sensor has no target yet - a {0} Sensor needs a target before a tolerance can be set.', direction) };
   }
 
   return changed ? { kind: 'change', values: merged } : { kind: 'unchanged' };

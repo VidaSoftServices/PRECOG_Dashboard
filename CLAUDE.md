@@ -687,7 +687,7 @@ Choosing a Device once is enough while moving between menu items. `useDeviceSele
 
 The complete feature (translation files, switch, Issue text in both languages) is in `docs/features/languages.md` (`/languages`); its central rule applies to every change:
 
-- **Rule from now on: every user-visible text is written in both languages.** The English text is the key: `t('Overview')` (`useT()`, `src/lib/language.ts`) returns the Hungarian from `src/lib/translations*.ts` when the language is Hungarian and the English text itself when there is no translation (or in English). Placeholders are positional: `t('Delete {0} setpoint(s)', n)`; the Hungarian text may put them in a different order. Outside React use `tr(...)` / `translate(...)`. `src/lib/translations.test.ts` fails when a `t('...')` in the code has no Hungarian text.
+- **Rule from now on: every user-visible text is written in both languages.** The English text is the key: `t('Overview')` (`useT()`, `src/lib/language.ts`) returns the Hungarian from `src/lib/translations*.ts` when the language is Hungarian and the English text itself when there is no translation (or in English). Placeholders are positional: `t('Delete {0} setpoint(s)', n)`; the Hungarian text may put them in a different order. Outside React use `tr(...)` / `translate(...)`. `src/lib/translations.test.ts` reads the application's source as a syntax tree and fails when a text reaches the screen without a Hungarian one (the key of `t()` / `tr()` / `translate()`, text written straight into JSX, a text attribute, a label table, a toast, a message built in `src/lib` or `src/api`); see "The translation test" in `docs/features/languages.md`.
 
 ## Sheet headers are UpperCamelCase (2026-11-19, the user's rule)
 

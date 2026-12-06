@@ -111,7 +111,7 @@ export function ProcessingOffPill({ processingEnabled, label = 'Raw calculation 
   if (processingEnabled !== false) return null;
   return (
     <Badge appearance="tint" color="informative" icon={<PauseCircle16Regular />}>
-      {label === 'Calculation off' ? t('Calculation off') : t('Raw calculation off')}</Badge>
+      {t(label)}</Badge>
   );
 }
 

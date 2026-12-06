@@ -77,7 +77,7 @@ export function DeleteSetpointsDialog({
             setError(e);
             break;
           }
-          failed.push(`${formatDateTimeWithZone(row.validFrom)}: ${e instanceof Error ? e.message : 'Request failed.'}`);
+          failed.push(`${formatDateTimeWithZone(row.validFrom)}: ${e instanceof Error ? e.message : t('Request failed.')}`);
         }
       }
     } finally {

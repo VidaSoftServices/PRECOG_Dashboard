@@ -4,6 +4,7 @@ import { attempt, type Attempt, type Failed, type RateGate } from '@/api/rateLim
 import { isRawPolicy } from '@/lib/policies';
 import { SETPOINT_COLUMNS, mergeSetpoint, type ParsedSensorRow, type SetpointColumn } from '@/lib/sensorImport';
 import { queryKeys } from '@/api/queryKeys';
+import { tr } from '@/lib/language';
 import type { CreateSetpointRequest, SetpointDto } from '@/api/hooks/setpoints';
 import type { SensorAggregationPolicyDto, UpdateAggregationPolicyRequest } from '@/api/hooks/aggregationPolicies';
 import type { components } from '@/api/schema.generated';
@@ -217,8 +218,9 @@ async function updateExisting(
   const changes: string[] = [];
   const failures: string[] = [];
   let stop = false;
+  /** `what` is the step that failed, an English key (Sensor / Policy / Setpoint). */
   const fail = (what: string, r: Failed) => {
-    failures.push(`${what}: ${r.message}`);
+    failures.push(`${tr(what)}: ${r.message}`);
     if (r.stop) stop = true;
   };
   const finish = () => {
@@ -286,7 +288,7 @@ async function updateExisting(
     } else {
       const raw: SensorAggregationPolicyDto | undefined = list.value.find(isRawPolicy);
       if (!raw?.id) {
-        failures.push('Policy: the Sensor has no raw/base aggregation policy to update.');
+        failures.push(tr('Policy: the Sensor has no raw/base aggregation policy to update.'));
       } else {
         const body: UpdateAggregationPolicyRequest = {};
         const policyChanges: string[] = [];
@@ -336,7 +338,7 @@ async function updateExisting(
       } else if (merge.kind === 'invalid') {
         outcome.setpoint = 'failed';
         outcome.setpointMessage = merge.message;
-        failures.push(`Setpoint: ${merge.message}`);
+        failures.push(`${tr('Setpoint')}: ${merge.message}`);
       } else {
         const saved = await saveSetpoint(deviceId, sensorId, { validFrom, ...merge.values }, signal, gate);
         if (saved.ok) {

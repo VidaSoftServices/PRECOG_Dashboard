@@ -10,6 +10,10 @@ import { HU_ACCOUNTS } from './translations.accounts';
 import { HU_SERVERS } from './translations.servers';
 import { HU_PLATFORM_PEOPLE } from './translations.platformPeople';
 import { HU_ANALYSIS } from './translations.analysis';
+import { HU_AGGREGATION } from './translations.aggregation';
+import { HU_ERRORS } from './translations.errors';
+import { HU_SHEETS } from './translations.sheets';
+import { HU_SHOWN } from './translations.shown';
 
 /** Hungarian texts, keyed by the English text (see language.ts). Add every new UI string here. */
 export const HU: Record<string, string> = {
@@ -25,6 +29,10 @@ export const HU: Record<string, string> = {
   ...HU_SERVERS,
   ...HU_PLATFORM_PEOPLE,
   ...HU_ANALYSIS,
+  ...HU_AGGREGATION,
+  ...HU_ERRORS,
+  ...HU_SHEETS,
+  ...HU_SHOWN,
   Overview: 'Áttekintés',
   Devices: 'Eszközök',
   'Live Monitoring': 'Élő megfigyelés',

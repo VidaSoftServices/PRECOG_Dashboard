@@ -8,6 +8,7 @@ import type { AuthPatchedPaths } from './authHeaderPatch';
 import { getToken, isExpired, isReauthRequired, notifyUnauthorized } from '@/auth/authStore';
 import { getHomeBaseUrl, reroute, routeBaseUrlFor } from './deviceRouting';
 import { normalizeApiError, type NormalizedApiError } from './errors';
+import { tr } from '@/lib/language';
 
 const baseUrl = import.meta.env.VITE_API_BASE_URL as string | undefined;
 
@@ -110,7 +111,7 @@ const authMiddleware: Middleware = {
       else {
         throw new ApiError({
           status: 401,
-          message: 'The server of this Device did not accept your sign-in. The same user, with the same password, must exist on that server.',
+          message: tr('The server of this Device did not accept your sign-in. The same user, with the same password, must exist on that server.'),
           raw: normalized.raw,
         });
       }
@@ -127,7 +128,7 @@ const authMiddleware: Middleware = {
     // fetch() itself threw - offline, DNS failure, connection refused, CORS.
     // No Response object exists yet, so this never went through onResponse.
     if (error instanceof ApiError) return error;
-    const message = error instanceof Error ? error.message : 'Network error - check your connection.';
+    const message = error instanceof Error ? error.message : tr('Network error - check your connection.');
     return new ApiError({ status: 0, message, raw: error });
   },
 };
@@ -157,7 +158,7 @@ apiClient.use(authMiddleware);
  */
 export function unwrap<T>(result: { data?: T; error?: unknown; response?: Response }): T {
   if (result.data === undefined && result.response?.status !== 204) {
-    throw new ApiError({ status: 0, message: 'Empty response from API', raw: result.error });
+    throw new ApiError({ status: 0, message: tr('Empty response from API'), raw: result.error });
   }
   return result.data as T;
 }

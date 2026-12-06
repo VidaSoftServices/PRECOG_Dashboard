@@ -36,7 +36,7 @@ export function ExportSensorMapButton({
   };
 
   return (
-    <Tooltip content="Download the numeric SensorIds of this Device's existing Sensors as the text of the firmware's sensor_map.h" relationship="description">
+    <Tooltip content={t("Download the numeric SensorIds of this Device's existing Sensors as the text of the firmware's sensor_map.h")} relationship="description">
       <Button icon={<DocumentArrowDown24Regular />} onClick={exportMap} disabled={disabled}>
         {t('Export sensor for hardware')}</Button>
     </Tooltip>

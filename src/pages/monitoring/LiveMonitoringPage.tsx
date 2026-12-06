@@ -230,7 +230,7 @@ function SensorLiveCard({
     () => (enlarged ? maintenanceMarkers(maintenanceQuery.data?.items, sensor.id === undefined ? [] : [sensor.id], level?.policyId) : []),
     [enlarged, maintenanceQuery.data, sensor.id, level?.policyId],
   );
-  const sensorLabel = sensor.name || sensor.externalSensorId || 'Sensor';
+  const sensorLabel = sensor.name || sensor.externalSensorId || t('Sensor');
   // One definition for the card and the enlarged view, so the modal always shows exactly the data the card has (it moves with every refresh).
   // The enlarged chart draws every Target / Tolerance / UCL / LCL line the API has a value for (never computed here); a line it has none for is simply absent.
   const seriesOf = (points: TelemetryPoint[]) => [{ label: sensorLabel, points, bidirectional: sensor.direction === 'bidirectional', direction: sensor.direction, unitLabel: sensor.unitLabel }];

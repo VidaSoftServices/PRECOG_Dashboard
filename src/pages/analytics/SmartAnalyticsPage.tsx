@@ -263,7 +263,7 @@ function SensorAnalytics({
       const q = levelKey === '' ? queries[i] : aggregatedQueries[i];
       if (!sensor || !q) return null;
       const levelOfThis = aggregatedLevels[i];
-      const name = sensor.name || sensor.externalSensorId || `Sensor ${sensorId}`;
+      const name = sensor.name || sensor.externalSensorId || t('Sensor {0}', sensorId);
       return {
         label: levelKey === '' ? name : `${name} · ${t(levelOfThis?.label ?? '')}`.replace(/ · $/, ''),
         points: q.data ?? [],
@@ -278,14 +278,14 @@ function SensorAnalytics({
   const anyLoading = activeQueries.some((q) => q.isLoading);
   const firstError = activeQueries.find((q) => q.isError);
   // Sensors of the selection that do not have the chosen level: nothing to draw for them.
-  const withoutLevel = levelKey === '' ? [] : effectiveSelection.filter((_, i) => aggregatedLevels[i] === undefined).map((id) => sensors.find((x) => x.id === id)?.name || sensors.find((x) => x.id === id)?.externalSensorId || `Sensor ${id}`);
+  const withoutLevel = levelKey === '' ? [] : effectiveSelection.filter((_, i) => aggregatedLevels[i] === undefined).map((id) => sensors.find((x) => x.id === id)?.name || sensors.find((x) => x.id === id)?.externalSensorId || t('Sensor {0}', id));
 
   // A Sensor that lacks the chosen level is drawn with the closest one (pickLevel): said out loud, so a chart of another bucket length is never taken for the chosen one.
   const substituted = levelKey === '' || !preference ? [] : effectiveSelection.flatMap((id, i) => {
     const used = aggregatedLevels[i];
     if (!used || used.key === preference.key) return [];
     const sensor = sensors.find((x) => x.id === id);
-    return [t('{0} has no {1} level - its {2} level is shown instead.', sensor?.name || sensor?.externalSensorId || `Sensor ${id}`, t(preference.label), t(used.label))];
+    return [t('{0} has no {1} level - its {2} level is shown instead.', sensor?.name || sensor?.externalSensorId || t('Sensor {0}', id), t(preference.label), t(used.label))];
   });
 
   const issuesInRange = (issuesQuery.data ?? []).filter((issue) => {
@@ -563,8 +563,8 @@ function DeviceComparisonAnalytics({ deviceIdA, deviceIdB, start, end, showTarge
   // converted: when the units differ the values are drawn as they are, and the notice below says so.
   const sensorA = sensorsA.data?.find((s) => s.id === effectiveSensorA);
   const sensorB = sensorsB.data?.find((s) => s.id === effectiveSensorB);
-  const labelA = `${deviceA.data?.deviceName ?? 'Device A'} · ${sensorA?.name || sensorA?.externalSensorId || 'Sensor'}${levelA ? ` · ${t(levelA.label)}` : ''}`;
-  const labelB = `${deviceB.data?.deviceName ?? 'Device B'} · ${sensorB?.name || sensorB?.externalSensorId || 'Sensor'}${levelB ? ` · ${t(levelB.label)}` : ''}`;
+  const labelA = `${deviceA.data?.deviceName ?? t('Device A')} · ${sensorA?.name || sensorA?.externalSensorId || t('Sensor')}${levelA ? ` · ${t(levelA.label)}` : ''}`;
+  const labelB = `${deviceB.data?.deviceName ?? t('Device B')} · ${sensorB?.name || sensorB?.externalSensorId || t('Sensor')}${levelB ? ` · ${t(levelB.label)}` : ''}`;
   const unitsDiffer = !!(sensorA?.unitCode && sensorB?.unitCode && sensorA.unitCode !== sensorB.unitCode);
   const describedPair = [
     { deviceId: deviceIdA, sensorId: sensorA?.id, sensorName: sensorA?.externalSensorId, label: labelA },
@@ -736,7 +736,7 @@ export function SmartAnalyticsPage() {
     setLevelChoice(level ? { deviceId: effectiveA, key: level.key, bucketMs: level.bucketMs } : undefined);
   };
 
-  const validationMessage = range.start >= range.end ? 'Start must be before end.' : undefined;
+  const validationMessage = range.start >= range.end ? t('Start must be before end.') : undefined;
 
   if (devicesQuery.isLoading) return <LoadingState label={t('Loading devices…')} />;
   if (devicesQuery.isError) return <ErrorState error={devicesQuery.error} onRetry={() => devicesQuery.refetch()} />;

@@ -1,5 +1,6 @@
 import { makeStyles, tokens } from '@fluentui/react-components';
 import { MarkdownText } from '@/components/SensorDescription';
+import { useT } from '@/lib/language';
 
 const useStyles = makeStyles({
   table: { width: '100%', borderCollapse: 'collapse', fontSize: tokens.fontSizeBase200 },
@@ -15,7 +16,7 @@ const useStyles = makeStyles({
   note: { margin: `${tokens.spacingVerticalS} 0 0`, color: tokens.colorNeutralForeground3, fontSize: tokens.fontSizeBase200 },
 });
 
-/** What to write (left) and how it looks in the description (right - drawn by the same renderer the charts use). */
+/** What to write (left) and how it looks in the description (right - drawn by the same renderer the charts use). `note` is an English key: shown with t(). */
 const EXAMPLES: ReadonlyArray<{ write: string; note?: string }> = [
   { write: '## Heading', note: 'A section heading (the large one).' },
   { write: '### Smaller heading', note: 'A sub-heading, for example "Can point to".' },
@@ -34,13 +35,14 @@ const EXAMPLES: ReadonlyArray<{ write: string; note?: string }> = [
 /** The "legend" of the Import descriptions page: every way to decorate the text, with the result next to it. */
 export function DescriptionFormattingLegend() {
   const styles = useStyles();
+  const t = useT();
   return (
     <div>
-      <table className={styles.table} aria-label="How to format the description text">
+      <table className={styles.table} aria-label={t('How to format the description text')}>
         <thead>
           <tr>
-            <th className={styles.th}>You write</th>
-            <th className={styles.th}>You get</th>
+            <th className={styles.th}>{t('You write')}</th>
+            <th className={styles.th}>{t('You get')}</th>
           </tr>
         </thead>
         <tbody>
@@ -51,15 +53,14 @@ export function DescriptionFormattingLegend() {
               </td>
               <td className={styles.cell}>
                 <MarkdownText text={e.write} />
-                {e.note && <p className={styles.note}>{e.note}</p>}
+                {e.note && <p className={styles.note}>{t(e.note)}</p>}
               </td>
             </tr>
           ))}
         </tbody>
       </table>
       <p className={styles.note}>
-        In a .csv file put the whole description in double quotes when it has line breaks or commas, and write a quote inside it twice (&quot;&quot;). The text
-        is shown as formatted text only - HTML tags are not interpreted. At most 8000 characters per description.
+        {t('In a .csv file put the whole description in double quotes when it has line breaks or commas, and write a quote inside it twice (""). The text is shown as formatted text only - HTML tags are not interpreted. At most 8000 characters per description.')}
       </p>
     </div>
   );

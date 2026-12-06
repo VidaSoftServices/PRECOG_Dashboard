@@ -61,7 +61,7 @@ export function DeleteIssuesDialog({
         deleted.push(id);
         setDone(deleted.length);
       }
-      toast.success(t('{0} Issue(s) deleted{1}.', deleted.length, reviewedCount > 0 ? '; retraining was requested for the reviewed ones' : ''));
+      toast.success(t('{0} Issue(s) deleted{1}.', deleted.length, reviewedCount > 0 ? t('; retraining was requested for the reviewed ones') : ''));
     } catch (error) {
       setFailure(error);
       if (deleted.length > 0) toast.info(t('{0} of {1} Issue(s) were deleted before the error.', deleted.length, issueIds.length));

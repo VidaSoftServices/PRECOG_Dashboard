@@ -2,6 +2,7 @@ import { SCALES, csvField, detectDelimiter, normalizeHeader, parseBoolean, split
 import { AGGREGATION_FUNCTION_OPTIONS, DEFAULT_MIN_EVALUATION_PERCENT, TIME_SCALE_OPTIONS } from '@/lib/aggregationOptions';
 import { isRawPolicy } from '@/lib/policies';
 import { deviceFilePart } from './deviceFileName';
+import { tr } from './language';
 
 /**
  * The aggregation sheet: one row per (Sensor, aggregation level), read and written as CSV, so the same level can be given to many Sensors
@@ -106,7 +107,7 @@ function wholeNumber(raw: string): number | null {
 export function parseAggregationSheet(text: string, sensors: readonly SheetSensor[]): AggregationSheetResult {
   const empty = (problems: SheetProblem[], ignoredColumns: string[] = []): AggregationSheetResult => ({ groups: [], problems, ignoredColumns, rowCount: 0, sensorCount: 0 });
   const clean = text.split(String.fromCharCode(0xfeff)).join('').trim();
-  if (clean === '') return empty([{ line: 0, field: 'file', message: 'The sheet is empty.' }]);
+  if (clean === '') return empty([{ line: 0, field: 'file', message: tr('The sheet is empty.') }]);
 
   const delimiter = detectDelimiter(clean.split(/\r?\n/, 1)[0] ?? '');
   const table = splitDelimited(clean, delimiter).filter((r) => r.some((c) => c.trim() !== ''));
@@ -124,11 +125,11 @@ export function parseAggregationSheet(text: string, sensors: readonly SheetSenso
   const missing = (['sensor', 'timeScale', 'aggregationFunction', 'scale', 'lookback'] as const).filter((f) => !columns.has(f));
   if (missing.length > 0) {
     const names: Record<Field, string> = { sensor: 'sensorName', timeScale: 'timeScale', aggregationFunction: 'aggregationFunction', scale: 'scale', lookback: 'lookback', minIssueScore: 'minIssueScore', minEvaluation: 'minEvaluation', calculate: 'calculate' };
-    return empty([{ line: 1, field: 'header', message: `Required column(s) missing: ${missing.map((m) => names[m]).join(', ')}.` }], ignored);
+    return empty([{ line: 1, field: 'header', message: tr('Required column(s) missing: {0}.', missing.map((m) => names[m]).join(', ')) }], ignored);
   }
-  if (table.length === 0) return empty([{ line: 0, field: 'file', message: 'The sheet has a header but no rows.' }], ignored);
+  if (table.length === 0) return empty([{ line: 0, field: 'file', message: tr('The sheet has a header but no rows.') }], ignored);
   if (table.length > MAX_AGGREGATION_SHEET_ROWS) {
-    return empty([{ line: 0, field: 'file', message: `The sheet has ${table.length} rows; the limit is ${MAX_AGGREGATION_SHEET_ROWS} per import.` }], ignored);
+    return empty([{ line: 0, field: 'file', message: tr('The sheet has {0} rows; the limit is {1} per import.', table.length, MAX_AGGREGATION_SHEET_ROWS) }], ignored);
   }
 
   const byExternal = new Map<string, SheetSensor>();
@@ -150,28 +151,28 @@ export function parseAggregationSheet(text: string, sensors: readonly SheetSenso
 
     const sensorText = cell('sensor');
     const sensor = byExternal.get(sensorText.toLowerCase()) ?? byName.get(sensorText.toLowerCase());
-    if (sensorText === '') fail('sensorName', 'The Sensor name is missing.');
-    else if (!sensor || sensor.id == null) fail('sensorName', `No Sensor "${sensorText}" on this Device.`);
+    if (sensorText === '') fail('sensorName', tr('The Sensor name is missing.'));
+    else if (!sensor || sensor.id == null) fail('sensorName', tr('No Sensor "{0}" on this Device.', sensorText));
 
     const timeScale = canon(TIME_SCALE_VALUES, cell('timeScale'));
-    if (!timeScale) fail('timeScale', `"${cell('timeScale')}" is not a time scale; use one of ${TIME_SCALE_VALUES.join(', ')}.`);
+    if (!timeScale) fail('timeScale', tr('"{0}" is not a time scale; use one of {1}.', cell('timeScale'), TIME_SCALE_VALUES.join(', ')));
     const fn = canon(FUNCTION_VALUES, cell('aggregationFunction'));
-    if (!fn) fail('aggregationFunction', `"${cell('aggregationFunction')}" is not an aggregation function; use one of ${FUNCTION_VALUES.join(', ')}.`);
+    if (!fn) fail('aggregationFunction', tr('"{0}" is not an aggregation function; use one of {1}.', cell('aggregationFunction'), FUNCTION_VALUES.join(', ')));
     const scale = canon(SCALES, cell('scale'));
-    if (!scale) fail('scale', `"${cell('scale')}" is not a scale; use one of ${SCALES.join(', ')}.`);
+    if (!scale) fail('scale', tr('"{0}" is not a scale; use one of {1}.', cell('scale'), SCALES.join(', ')));
     const lookback = wholeNumber(cell('lookback'));
-    if (lookback === null || lookback < 1) fail('lookback', `"${cell('lookback')}" is not a whole number greater than zero.`);
+    if (lookback === null || lookback < 1) fail('lookback', tr('"{0}" is not a whole number greater than zero.', cell('lookback')));
 
     let minIssueScore: number | null = null;
     if (cell('minIssueScore') !== '') {
       minIssueScore = wholeNumber(cell('minIssueScore'));
-      if (minIssueScore === null) fail('minIssueScore', `"${cell('minIssueScore')}" is not a whole number of zero or more.`);
+      if (minIssueScore === null) fail('minIssueScore', tr('"{0}" is not a whole number of zero or more.', cell('minIssueScore')));
     }
     let minEvaluationPercent: number | null = null;
     if (cell('minEvaluation') !== '') {
       minEvaluationPercent = wholeNumber(cell('minEvaluation'));
       if (minEvaluationPercent === null || minEvaluationPercent > 100) {
-        fail('minEvaluation', `"${cell('minEvaluation')}" is not a whole number from 0 to 100 (percent).`);
+        fail('minEvaluation', tr('"{0}" is not a whole number from 0 to 100 (percent).', cell('minEvaluation')));
         minEvaluationPercent = null;
       }
     }
@@ -179,7 +180,7 @@ export function parseAggregationSheet(text: string, sensors: readonly SheetSenso
     let calculationEnabled: boolean | null = null;
     if (cell('calculate') !== '') {
       calculationEnabled = parseBoolean(cell('calculate'));
-      if (calculationEnabled === null) fail('calculate', `"${cell('calculate')}" must be true or false (also 1/0, yes/no, on/off, igen/nem).`);
+      if (calculationEnabled === null) fail('calculate', tr('"{0}" must be true or false (also 1/0, yes/no, on/off, igen/nem).', cell('calculate')));
     }
 
     if (!sensor || sensor.id == null || !timeScale || !fn || !scale || lookback === null || lookback < 1) return;
@@ -190,7 +191,7 @@ export function parseAggregationSheet(text: string, sensors: readonly SheetSenso
     const identity = `${sensor.id}|${timeScale}|${fn}`;
     const first = seen.get(identity);
     if (first !== undefined) {
-      fail('sensorName', `${sensorText} already has ${timeScale} / ${fn} on line ${first}: one level can be given to a Sensor once.`);
+      fail('sensorName', tr('{0} already has {1} / {2} on line {3}: one level can be given to a Sensor once.', sensorText, timeScale, fn, first));
       return;
     }
     seen.set(identity, line);
@@ -218,7 +219,7 @@ export function parseAggregationSheet(text: string, sensors: readonly SheetSenso
 export function describeGroup(group: AggregationGroup): string {
   const scale = TIME_SCALE_OPTIONS.find((o) => o.value === group.timeScale)?.label ?? group.timeScale;
   const fn = AGGREGATION_FUNCTION_OPTIONS.find((o) => o.value === group.aggregationFunction)?.label ?? group.aggregationFunction;
-  return `${scale} · ${fn} · lookback ${group.lookback} ${group.scale}${group.minIssueScore !== null ? ` · min issue score ${group.minIssueScore}` : ''}${group.minEvaluationPercent !== null ? ` · min evaluation ${group.minEvaluationPercent} %` : ''}${group.calculationEnabled === false ? ' · calculation off' : ''}`;
+  return `${tr(scale)} · ${tr(fn)} · ${tr('lookback {0} {1}', group.lookback, group.scale)}${group.minIssueScore !== null ? ` · ${tr('min issue score {0}', group.minIssueScore)}` : ''}${group.minEvaluationPercent !== null ? ` · ${tr('min evaluation {0} %', group.minEvaluationPercent)}` : ''}${group.calculationEnabled === false ? ` · ${tr('calculation off')}` : ''}`;
 }
 
 export interface ExportAggregationPolicy {
@@ -311,7 +312,7 @@ export interface AggregationDeletionSheetResult {
  */
 export function parseAggregationDeletionSheet(text: string, sensors: readonly SheetSensor[]): AggregationDeletionSheetResult {
   const clean = text.split(String.fromCharCode(0xfeff)).join('').trim();
-  if (clean === '') return { levels: [], problems: [{ line: 0, field: 'file', message: 'The sheet is empty.' }], rowCount: 0 };
+  if (clean === '') return { levels: [], problems: [{ line: 0, field: 'file', message: tr('The sheet is empty.') }], rowCount: 0 };
   const delimiter = detectDelimiter(clean.split(/\r?\n/, 1)[0] ?? '');
   const table = splitDelimited(clean, delimiter).filter((r) => r.some((c) => c.trim() !== ''));
   const header = table.shift() ?? [];
@@ -323,11 +324,11 @@ export function parseAggregationDeletionSheet(text: string, sensors: readonly Sh
   const missing = (['sensor', 'timeScale', 'aggregationFunction'] as const).filter((f) => !columns.has(f));
   if (missing.length > 0) {
     const names = { sensor: 'SensorName', timeScale: 'TimeScale', aggregationFunction: 'AggregationFunction' };
-    return { levels: [], problems: [{ line: 1, field: 'header', message: `Required column(s) missing: ${missing.map((m) => names[m]).join(', ')}.` }], rowCount: 0 };
+    return { levels: [], problems: [{ line: 1, field: 'header', message: tr('Required column(s) missing: {0}.', missing.map((m) => names[m]).join(', ')) }], rowCount: 0 };
   }
-  if (table.length === 0) return { levels: [], problems: [{ line: 0, field: 'file', message: 'The sheet has a header but no rows.' }], rowCount: 0 };
+  if (table.length === 0) return { levels: [], problems: [{ line: 0, field: 'file', message: tr('The sheet has a header but no rows.') }], rowCount: 0 };
   if (table.length > MAX_AGGREGATION_SHEET_ROWS) {
-    return { levels: [], problems: [{ line: 0, field: 'file', message: `The sheet has ${table.length} rows; the limit is ${MAX_AGGREGATION_SHEET_ROWS} per run.` }], rowCount: table.length };
+    return { levels: [], problems: [{ line: 0, field: 'file', message: tr('The sheet has {0} rows; the limit is {1} per run.', table.length, MAX_AGGREGATION_SHEET_ROWS) }], rowCount: table.length };
   }
   const byExternal = new Map<string, SheetSensor>();
   const byName = new Map<string, SheetSensor>();
@@ -344,17 +345,17 @@ export function parseAggregationDeletionSheet(text: string, sensors: readonly Sh
     const fail = (field: string, message: string) => problems.push({ line, field, message });
     const sensorText = cell('sensor');
     const sensor = byExternal.get(sensorText.toLowerCase()) ?? byName.get(sensorText.toLowerCase());
-    if (sensorText === '') fail('SensorName', 'The Sensor name is missing.');
-    else if (!sensor || sensor.id == null) fail('SensorName', `No Sensor "${sensorText}" on this Device.`);
+    if (sensorText === '') fail('SensorName', tr('The Sensor name is missing.'));
+    else if (!sensor || sensor.id == null) fail('SensorName', tr('No Sensor "{0}" on this Device.', sensorText));
     const timeScale = canon(TIME_SCALE_VALUES, cell('timeScale'));
-    if (!timeScale) fail('TimeScale', `"${cell('timeScale')}" is not an aggregation time scale (the raw level cannot be deleted).`);
+    if (!timeScale) fail('TimeScale', tr('"{0}" is not an aggregation time scale (the raw level cannot be deleted).', cell('timeScale')));
     const fn = canon(FUNCTION_VALUES, cell('aggregationFunction'));
-    if (!fn) fail('AggregationFunction', `"${cell('aggregationFunction')}" is not an aggregation function (the raw level cannot be deleted).`);
+    if (!fn) fail('AggregationFunction', tr('"{0}" is not an aggregation function (the raw level cannot be deleted).', cell('aggregationFunction')));
     if (!sensor || sensor.id == null || !timeScale || !fn) return;
     const key = `${sensor.id}|${timeScale}|${fn}`;
     const first = seen.get(key);
     if (first !== undefined) {
-      fail('SensorName', `The same level is listed on line ${first} too.`);
+      fail('SensorName', tr('The same level is listed on line {0} too.', first));
       return;
     }
     seen.set(key, line);

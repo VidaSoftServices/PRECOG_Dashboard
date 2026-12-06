@@ -272,7 +272,7 @@ export function ManageSetpointsDialog({ deviceId, fileDeviceName, open, onClose 
                   <Checkbox
                     checked={understood}
                     onChange={(_, d) => setUnderstood(!!d.checked)}
-                    label={t('I understand that {0} stored setpoint interval(s) will be permanently deleted{1}.', removals, summary.replaced > 0 ? ` (${summary.replaced} of them are created again with the sheet's values)` : '')}
+                    label={t('I understand that {0} stored setpoint interval(s) will be permanently deleted{1}.', removals, summary.replaced > 0 ? t(" ({0} of them are created again with the sheet's values)", summary.replaced) : '')}
                   />
                 )}
                 {removals > 0 && (

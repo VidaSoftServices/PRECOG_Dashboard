@@ -76,7 +76,7 @@ export function RecalculationProgress({ deviceId, isAdmin }: { deviceId: number;
       queryClient.invalidateQueries({ queryKey: ['issues'] });
       queryClient.invalidateQueries({ queryKey: ['telemetry'] });
       queryClient.invalidateQueries({ queryKey: queryKeys.calculatedUpTo(deviceId) });
-      if (data.status === 'Completed') toast.success(`${FINISHED_TITLE[jobKind(data)]}.`);
+      if (data.status === 'Completed') toast.success(`${t(FINISHED_TITLE[jobKind(data)])}.`);
       else if (data.status === 'Cancelled') toast.info(t('Recalculation stopped.'));
       else toast.error(t('Recalculation ended with errors; see the Device page.'));
     }
@@ -241,7 +241,7 @@ export function SensorRecalculationNote({ status, sensorId }: { status: Recalcul
   const catchUp = entry.kind === 'CatchUp';
   let text = t('Waiting for its turn: 0 %');
   if (working && entry.kind === 'DeleteOnly') text = t('Deleting the calculated values');
-  else if (working) text = `${catchUp ? 'Catching up' : 'Recalculating'}: ${percent} % (${done.toLocaleString()} / ${total.toLocaleString()})`;
+  else if (working) text = `${catchUp ? t('Catching up') : t('Recalculating')}: ${percent} % (${done.toLocaleString()} / ${total.toLocaleString()})`;
   return (
     <div style={{ marginTop: tokens.spacingVerticalXXS, maxWidth: '260px' }}>
       <Text size={200} block style={{ color: tokens.colorBrandForeground1 }}>

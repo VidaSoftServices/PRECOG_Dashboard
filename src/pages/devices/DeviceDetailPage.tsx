@@ -52,7 +52,7 @@ import { useTrainingRequests } from '@/api/hooks/training';
 import { freshnessOf, formatDateTime, formatDateTimeWithZone, formatRelative } from '@/lib/dateTime';
 import { POLL_INTERVALS_MS } from '@/lib/pollIntervals';
 import { useAuth } from '@/auth/AuthContext';
-import { useT } from '@/lib/language';
+import { tr, useT } from '@/lib/language';
 
 const useStyles = makeStyles({
   grid: {
@@ -325,9 +325,9 @@ export function EditSensorDialog({
  */
 /** The per-Sensor Recalc button's tooltip: what it will do (recalculate, or only delete when calculation is off), or why it is disabled. */
 function recalcButtonTitle(sensor: SensorDto): string {
-  if (!isRecalculable(sensor)) return 'The Sensor is in maintenance mode.';
-  if (isDeleteOnly(sensor)) return 'Raw calculation is switched off: deletes the raw calculated values and unreviewed raw Issues of this Sensor; the aggregation levels with calculation on are calculated again.';
-  return 'Delete the calculated values and unreviewed Issues of this Sensor and calculate them again from its first value.';
+  if (!isRecalculable(sensor)) return tr('The Sensor is in maintenance mode.');
+  if (isDeleteOnly(sensor)) return tr('Raw calculation is switched off: deletes the raw calculated values and unreviewed raw Issues of this Sensor; the aggregation levels with calculation on are calculated again.');
+  return tr('Delete the calculated values and unreviewed Issues of this Sensor and calculate them again from its first value.');
 }
 
 function MaintenanceDialog({
@@ -836,7 +836,7 @@ export function DeviceDetailPage() {
       )}
 
       {isAdmin && importDescriptionsOpen && (
-        <DescriptionsDialog deviceId={id} deviceName={deviceQuery.data?.deviceName || deviceQuery.data?.externalDeviceId || `Device ${id}`} open={importDescriptionsOpen} onClose={() => setImportDescriptionsOpen(false)} />
+        <DescriptionsDialog deviceId={id} deviceName={deviceQuery.data?.deviceName || deviceQuery.data?.externalDeviceId || t('Device {0}', id)} open={importDescriptionsOpen} onClose={() => setImportDescriptionsOpen(false)} />
       )}
       {isAdmin && manageSetpointsOpen && <ManageSetpointsDialog deviceId={id} fileDeviceName={deviceQuery.data?.deviceName || deviceQuery.data?.externalDeviceId} open={manageSetpointsOpen} onClose={() => setManageSetpointsOpen(false)} />}
 

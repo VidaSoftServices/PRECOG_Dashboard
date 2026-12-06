@@ -54,7 +54,7 @@ export function DeleteIssueDialog({
   const confirm = async () => {
     const result = await remove.mutateAsync(issueId);
     const retrained = result.retrainingScheduledForDeviceIds?.length ?? 0;
-    toast.success(t('Issue #{0} deleted{1}.', issueKey ?? issueId, retrained > 0 ? `; retraining requested for ${retrained} Device(s)` : ''));
+    toast.success(t('Issue #{0} deleted{1}.', issueKey ?? issueId, retrained > 0 ? t('; retraining requested for {0} Device(s)', retrained) : ''));
     setAcknowledged(false);
     onDeleted();
   };

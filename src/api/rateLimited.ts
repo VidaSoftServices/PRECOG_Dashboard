@@ -1,4 +1,5 @@
 import { ApiError } from '@/api/client';
+import { tr } from '@/lib/language';
 
 /** Waits `ms`, but wakes immediately (rejecting) if `signal` aborts. */
 export function sleep(ms: number, signal?: AbortSignal): Promise<void> {
@@ -34,7 +35,7 @@ export async function attempt<T>(call: () => Promise<T>, signal?: AbortSignal, g
       if (gate && gate.until > Date.now()) await sleep(gate.until - Date.now(), signal);
       return { ok: true, value: await call() };
     } catch (error) {
-      if (signal?.aborted) return { ok: false, message: 'The operation was stopped.', status: 0, stop: true };
+      if (signal?.aborted) return { ok: false, message: tr('The operation was stopped.'), status: 0, stop: true };
       const status = error instanceof ApiError ? error.status : 0;
       if (status === 429 && tries < MAX_RATE_LIMIT_RETRIES) {
         try {
@@ -42,11 +43,11 @@ export async function attempt<T>(call: () => Promise<T>, signal?: AbortSignal, g
           if (gate) gate.until = Math.max(gate.until, Date.now() + waitMs);
           await sleep(waitMs, signal);
         } catch {
-          return { ok: false, message: 'The operation was stopped.', status: 0, stop: true };
+          return { ok: false, message: tr('The operation was stopped.'), status: 0, stop: true };
         }
         continue;
       }
-      return { ok: false, message: error instanceof Error ? error.message : 'Request failed.', status, stop: status === 401 || status === 403 };
+      return { ok: false, message: error instanceof Error ? error.message : tr('Request failed.'), status, stop: status === 401 || status === 403 };
     }
   }
 }

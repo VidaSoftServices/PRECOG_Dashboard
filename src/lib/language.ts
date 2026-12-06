@@ -44,9 +44,19 @@ function subscribe(l: () => void) {
   return () => listeners.delete(l);
 }
 
+/**
+ * The Hungarian text of an English key. A text made of parts joined with " · " (the name of an aggregation level, "1 day · Average",
+ * see aggregationLevels.ts) has no entry of its own: its parts are translated one by one.
+ */
+function hungarian(text: string): string {
+  const whole = HU[text];
+  if (whole !== undefined || !text.includes(' · ')) return whole ?? text;
+  return text.split(' · ').map((part) => HU[part] ?? part).join(' · ');
+}
+
 /** Translate outside React (uses the current language; components should use `useT` so they re-render on a change). */
 export function translate(text: string, language: Language = current, args: readonly unknown[] = []): string {
-  const base = language === 'hu' ? (HU[text] ?? text) : text;
+  const base = language === 'hu' ? hungarian(text) : text;
   // Positional placeholders: t('Delete {0} setpoint(s)', n) - the Hungarian text can put them in a different order.
   return args.length === 0 ? base : base.replaceAll(/\{(\d+)\}/g, (m, i: string) => (Number(i) < args.length ? String(args[Number(i)]) : m));
 }

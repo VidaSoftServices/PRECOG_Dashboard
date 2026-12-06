@@ -21,7 +21,6 @@ export const HU_STATUS: Record<string, string> = {
   'Try again in {0}s.': 'Próbáld újra {0} másodperc múlva.',
   'Try again shortly.': 'Próbáld újra egy kis idő múlva.',
   'Your session has expired - sign in again to continue.': 'Lejárt a munkameneted – a folytatáshoz jelentkezz be újra.',
-  Assigned: 'Hozzárendelve',
 
   'all its Sensors with their setpoints and aggregation policies': 'minden szenzora a célérték-beállításaival és aggregációs szabályaival',
   'every telemetry value (signals, curves) and all aggregated values': 'minden telemetriaérték (jelek, görbék) és minden aggregált érték',

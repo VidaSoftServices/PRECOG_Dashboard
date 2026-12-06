@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { apiClient, unwrap } from '@/api/client';
 import type { HmacKeyResponse } from '@/api/domainTypes';
 import { queryClient } from '@/api/queryClient';
+import { tr } from '@/lib/language';
 import type { components } from '@/api/schema.generated';
 import * as authStore from './authStore';
 import { loadLoginPage } from './loadLoginPage';
@@ -145,7 +146,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUserName(userName);
       signedOut.current = false;
     } catch (err) {
-      setLoginError(err instanceof Error ? err.message : 'Login failed.');
+      setLoginError(err instanceof Error ? err.message : tr('Login failed.'));
       throw err;
     } finally {
       setLoginPending(false);

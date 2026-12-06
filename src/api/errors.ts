@@ -15,6 +15,8 @@
  * body defensively and always produces one consistent shape for the UI layer.
  */
 
+import { tr } from '@/lib/language';
+
 export interface NormalizedApiError {
   status: number;
   message: string;
@@ -80,7 +82,7 @@ export async function normalizeApiError(response: Response, parsedBody?: unknown
     const firstFieldMessage = body.errors ? Object.values(body.errors)[0]?.[0] : undefined;
     return {
       status: response.status,
-      message: body.detail ?? body.title ?? firstFieldMessage ?? `Request failed (${response.status})`,
+      message: body.detail ?? body.title ?? firstFieldMessage ?? tr('Request failed ({0})', response.status),
       fieldErrors: body.errors,
       retryAfterSeconds,
       correlationId,
@@ -105,16 +107,16 @@ export async function normalizeApiError(response: Response, parsedBody?: unknown
 function defaultMessageForStatus(status: number): string {
   switch (status) {
     case 401:
-      return 'Your session has expired. Please sign in again.';
+      return tr('Your session has expired. Please sign in again.');
     case 403:
-      return "You don't have permission to do that.";
+      return tr("You don't have permission to do that.");
     case 404:
-      return 'Not found.';
+      return tr('Not found.');
     case 409:
-      return 'That conflicts with the current state - refresh and try again.';
+      return tr('That conflicts with the current state - refresh and try again.');
     case 429:
-      return 'Too many requests - please wait a moment and try again.';
+      return tr('Too many requests - please wait a moment and try again.');
     default:
-      return `Request failed (${status})`;
+      return tr('Request failed ({0})', status);
   }
 }

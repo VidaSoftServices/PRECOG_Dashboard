@@ -372,7 +372,7 @@ export function SensorImportDialog({
                     <tr>
                       {['Line', 'Action', 'Sensor name', 'Display name', 'Unit', 'Calculate', 'Visible', 'Setpoint', 'Validation'].map((h) => (
                         <th key={h} className={styles.cell}>
-                          {h}
+                          {t(h)}
                         </th>
                       ))}
                     </tr>
@@ -385,10 +385,10 @@ export function SensorImportDialog({
                         <td className={styles.cell}>{r.externalSensorId}</td>
                         <td className={styles.cell}>{r.name}</td>
                         <td className={styles.cell}>{unitText(catalog, r.unitCode)}</td>
-                        <td className={styles.cell}>{r.exists && !r.provided.processingEnabled ? '—' : r.processingEnabled ? 'on' : 'off'}</td>
-                        <td className={styles.cell}>{r.exists && !r.provided.visible ? '—' : r.visible ? 'on' : 'off'}</td>
+                        <td className={styles.cell}>{r.exists && !r.provided.processingEnabled ? '—' : r.processingEnabled ? t('on') : t('off')}</td>
+                        <td className={styles.cell}>{r.exists && !r.provided.visible ? '—' : r.visible ? t('on') : t('off')}</td>
                         <td className={styles.cell}>{setpointText(r.setpoint) || '—'}</td>
-                        <td className={styles.cell}>{r.errors.length === 0 ? 'OK' : t('Error ({0})', r.issues.map((i) => i.field).join(', '))}</td>
+                        <td className={styles.cell}>{r.errors.length === 0 ? t('OK') : t('Error ({0})', r.issues.map((i) => i.field).join(', '))}</td>
                       </tr>
                     ))}
                   </tbody>

@@ -1,4 +1,5 @@
 import { Spinner, makeStyles, tokens } from '@fluentui/react-components';
+import { useT } from '@/lib/language';
 
 const useStyles = makeStyles({
   root: {
@@ -12,11 +13,13 @@ const useStyles = makeStyles({
   },
 });
 
+/** `label` is an English key (translated here); a text that is already translated is shown as it is. */
 export function LoadingState({ label = 'Loading…' }: { label?: string }) {
   const styles = useStyles();
+  const t = useT();
   return (
     <div className={styles.root} role="status">
-      <Spinner size="medium" label={label} />
+      <Spinner size="medium" label={t(label)} />
     </div>
   );
 }

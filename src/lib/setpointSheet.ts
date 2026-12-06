@@ -1,4 +1,5 @@
 import { deviceFilePart } from './deviceFileName';
+import { tr } from './language';
 import {
   SETPOINT_COLUMNS,
   csvField,
@@ -197,19 +198,19 @@ export function parseSetpointSheet(text: string, sensors: readonly SheetSensor[]
   });
 
   if (!index.has('sensorName')) {
-    result.fileErrors.push('The first row must be a header that contains a "sensorName" column (the Sensor externalSensorId).');
+    result.fileErrors.push(tr('The first row must be a header that contains a "sensorName" column (the Sensor externalSensorId).'));
     return result;
   }
   // A sheet without any setpoint column would read every Sensor as "no setpoints" and delete them all - refuse it.
   if (!index.has('validFrom') || !SETPOINT_COLUMNS.some((c) => index.has(c))) {
-    result.fileErrors.push('The sheet needs the "validFrom" column and at least one target/tolerance column - without them every listed Sensor would lose all its setpoints.');
+    result.fileErrors.push(tr('The sheet needs the "validFrom" column and at least one target/tolerance column - without them every listed Sensor would lose all its setpoints.'));
     return result;
   }
 
   const rows = table.slice(1).map((cells, i) => ({ cells, line: i + 2 })).filter((r) => !r.cells.every((c) => c.trim() === ''));
   result.rowCount = rows.length;
   if (rows.length > MAX_SETPOINT_ROWS) {
-    result.fileErrors.push(`The sheet has ${rows.length} rows; at most ${MAX_SETPOINT_ROWS} are imported at once.`);
+    result.fileErrors.push(tr('The sheet has {0} rows; at most {1} are imported at once.', rows.length, MAX_SETPOINT_ROWS));
     return result;
   }
 
@@ -232,12 +233,12 @@ export function parseSetpointSheet(text: string, sensors: readonly SheetSensor[]
     const name = cellOf(cells, 'sensorName');
     const fail = (field: string, value: string, message: string) => result.issues.push({ line, field, value, message });
     if (name === '') {
-      fail('sensorName', '', 'sensorName is empty.');
+      fail('sensorName', '', tr('sensorName is empty.'));
       continue;
     }
     const sensor = bySensorName.get(name.toLowerCase());
     if (!sensor) {
-      fail('sensorName', name, `"${name}" is not a Sensor of this Device.`);
+      fail('sensorName', name, tr('"{0}" is not a Sensor of this Device.', name));
       continue;
     }
     const entry = entriesById.get(sensor.id) ?? { sensor, candidates: [] };
@@ -252,13 +253,13 @@ export function parseSetpointSheet(text: string, sensors: readonly SheetSensor[]
     if (fromRaw === '' && toRaw === '' && values === undefined) continue;
 
     if (values === undefined) {
-      fail('target', '', 'A setpoint row needs a target (clear the whole row to remove this setpoint).');
+      fail('target', '', tr('A setpoint row needs a target (clear the whole row to remove this setpoint).'));
       continue;
     }
     const from = fromRaw === '' ? null : parseInstant(fromRaw);
-    if (fromRaw !== '' && from === null) fail('validFrom', fromRaw, `validFrom "${fromRaw}" must be a UTC date and time, e.g. 2026-10-21T08:00:00Z or 2026-10-21 08:00.`);
+    if (fromRaw !== '' && from === null) fail('validFrom', fromRaw, tr('validFrom "{0}" must be a UTC date and time, e.g. 2026-10-21T08:00:00Z or 2026-10-21 08:00.', fromRaw));
     const to = toRaw === '' ? null : parseInstant(toRaw);
-    if (toRaw !== '' && to === null) fail('validTo', toRaw, `validTo "${toRaw}" must be a UTC date and time, e.g. 2026-10-21T08:00:00Z, or empty for an open-ended setpoint.`);
+    if (toRaw !== '' && to === null) fail('validTo', toRaw, tr('validTo "{0}" must be a UTC date and time, e.g. 2026-10-21T08:00:00Z, or empty for an open-ended setpoint.', toRaw));
     if (result.issues.length > before) continue; // this row has problems already; do not build an interval out of it
     entry.candidates.push({ line, fromRaw, from, to, values });
   }
@@ -273,12 +274,12 @@ export function parseSetpointSheet(text: string, sensors: readonly SheetSensor[]
           validFromMs = nowMs;
           defaulted = true;
         } else {
-          result.issues.push({ line: c.line, field: 'validFrom', value: '', message: `validFrom is empty; it may only be left empty when ${sensor.externalSensorId} has just this one row.` });
+          result.issues.push({ line: c.line, field: 'validFrom', value: '', message: tr('validFrom is empty; it may only be left empty when {0} has just this one row.', sensor.externalSensorId) });
           continue;
         }
       }
       if (c.to !== null && c.to <= validFromMs) {
-        result.issues.push({ line: c.line, field: 'validTo', value: String(c.to), message: 'validTo must be later than validFrom.' });
+        result.issues.push({ line: c.line, field: 'validTo', value: String(c.to), message: tr('validTo must be later than validFrom.') });
         continue;
       }
       desired.push({ line: c.line, validFromMs, validToMs: c.to, values: c.values, validFromDefaulted: defaulted });
@@ -289,7 +290,7 @@ export function parseSetpointSheet(text: string, sensors: readonly SheetSensor[]
     for (const d of desired) {
       const previous = clean[clean.length - 1];
       if (previous && previous.validFromMs === d.validFromMs) {
-        result.issues.push({ line: d.line, field: 'validFrom', value: formatInstant(d.validFromMs), message: `${sensor.externalSensorId} has two rows with the same validFrom (line ${previous.line}).` });
+        result.issues.push({ line: d.line, field: 'validFrom', value: formatInstant(d.validFromMs), message: tr('{0} has two rows with the same validFrom (line {1}).', sensor.externalSensorId, previous.line) });
         continue;
       }
       if (previous && (previous.validToMs === null || previous.validToMs > d.validFromMs)) {
@@ -297,7 +298,7 @@ export function parseSetpointSheet(text: string, sensors: readonly SheetSensor[]
           line: d.line,
           field: 'validFrom',
           value: formatInstant(d.validFromMs),
-          message: `Overlaps the interval of line ${previous.line} (${previous.validToMs === null ? 'it is open-ended - give it a validTo' : `it ends ${formatInstant(previous.validToMs)}`}).`,
+          message: previous.validToMs === null ? tr('Overlaps the interval of line {0} (it is open-ended - give it a validTo).', previous.line) : tr('Overlaps the interval of line {0} (it ends {1}).', previous.line, formatInstant(previous.validToMs)),
         });
         continue;
       }

@@ -138,6 +138,12 @@ function NewDeviceDialog({ open, onClose }: { open: boolean; onClose: () => void
 // Still resizable by the user.
 const COLUMN_SIZING = { heartbeat: { defaultWidth: 225, idealWidth: 225, minWidth: 120 } };
 
+/** A column header of the Device grid: the columns are built once (useMemo), so the header translates its own text on every render. */
+function ColumnHeader({ text }: { text: string }) {
+  const t = useT();
+  return <>{t(text)}</>;
+}
+
 export function DeviceListPage() {
   const t = useT();
   const styles = useStyles();
@@ -162,7 +168,7 @@ export function DeviceListPage() {
       createTableColumn<DeviceDto>({
         columnId: 'name',
         compare: (a, b) => (a.deviceName ?? '').localeCompare(b.deviceName ?? ''),
-        renderHeaderCell: () => 'Device',
+        renderHeaderCell: () => <ColumnHeader text="Device" />,
         renderCell: (device) => (
           <div>
             <Text weight="semibold">{device.deviceName || device.externalDeviceId}</Text>
@@ -175,12 +181,12 @@ export function DeviceListPage() {
       }),
       createTableColumn<DeviceDto>({
         columnId: 'mode',
-        renderHeaderCell: () => 'Mode',
+        renderHeaderCell: () => <ColumnHeader text="Mode" />,
         renderCell: (device) => <Text>{device.applicationMode}</Text>,
       }),
       createTableColumn<DeviceDto>({
         columnId: 'heartbeat',
-        renderHeaderCell: () => 'Last heartbeat',
+        renderHeaderCell: () => <ColumnHeader text="Last heartbeat" />,
         renderCell: (device) => (
           <div style={{ display: 'flex', gap: tokens.spacingHorizontalS, alignItems: 'center' }}>
             <FreshnessPill freshness={freshnessOf(device.heartBeat)} />
@@ -190,7 +196,7 @@ export function DeviceListPage() {
       }),
       createTableColumn<DeviceDto>({
         columnId: 'enabled',
-        renderHeaderCell: () => 'Status',
+        renderHeaderCell: () => <ColumnHeader text="Status" />,
         renderCell: (device) => <EnabledPill enabled={device.enabled} />,
       }),
     ],

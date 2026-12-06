@@ -31,7 +31,7 @@ import {
 } from '@/api/hooks/macAddresses';
 import { formatDateTimeWithZone, formatRelative } from '@/lib/dateTime';
 import { looksLikeMacAddress } from '@/lib/macAddress';
-import { useT } from '@/lib/language';
+import { translate, useLanguage, useT } from '@/lib/language';
 
 const useStyles = makeStyles({
   card: { padding: tokens.spacingVerticalM },
@@ -73,16 +73,17 @@ interface AssignableUser {
  */
 function useAssignableUsers(): { users: AssignableUser[]; isLoading: boolean; error: unknown; refetch: () => void } {
   const members = useCompanyMembers();
+  const { language } = useLanguage();
   const users = useMemo(
     () =>
       (members.data ?? [])
         .filter((m) => m.enabled !== false && (m.companyRoles ?? []).some((r) => (ROLE_NAMES as readonly string[]).includes(r)))
         .map((m) => {
-          const roles = (m.companyRoles ?? []).filter((r) => (ROLE_NAMES as readonly string[]).includes(r)).join(', ');
-          const name = m.displayName || m.email || `User ${m.userId}`;
+          const roles = (m.companyRoles ?? []).filter((r) => (ROLE_NAMES as readonly string[]).includes(r)).map((r) => translate(r, language)).join(', ');
+          const name = m.displayName || m.email || translate('User {0}', language, [m.userId]);
           return { userId: m.userId!, label: `${name} (${roles})` };
         }),
-    [members.data],
+    [members.data, language],
   );
   return { users, isLoading: members.isLoading, error: members.error, refetch: () => void members.refetch() };
 }

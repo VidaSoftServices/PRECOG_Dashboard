@@ -106,7 +106,7 @@ export function MoveToCanonicalDialog({
             setQuery('');
           }}
         >
-          {candidates.length === 0 && <Option key="none" value="" disabled text="No other canonical Issues found">{t('No other canonical Issues on this Device')}</Option>}
+          {candidates.length === 0 && <Option key="none" value="" disabled text={t('No other canonical Issues found')}>{t('No other canonical Issues on this Device')}</Option>}
           {candidates.map((c) => (
             <Option key={c.id} value={String(c.id)} text={issueLabel(c)}>
               {issueLabel(c)}

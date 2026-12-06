@@ -107,7 +107,7 @@ export function TrainingPage() {
                 <Text weight="semibold">{t('Generation')}{' '}{request.requestedGeneration}</Text>
                 <br />
                 <Text size={200} style={{ color: tokens.colorNeutralForeground3 }}>
-                  {t('Requested')}{' '}{formatRelative(request.requestedAt)} · {(request.triggerReasons ?? []).join(', ') || 'manual'}
+                  {t('Requested')}{' '}{formatRelative(request.requestedAt)} · {(request.triggerReasons ?? []).join(', ') || t('manual')}
                 </Text>
                 {request.failureReason && (
                   <Text size={200} style={{ color: tokens.colorPaletteRedForeground1, display: 'block' }}>

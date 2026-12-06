@@ -347,14 +347,14 @@ function SetpointsCard({ deviceId, sensorId, bidirectional }: { deviceId: number
             <TableRow>
               <TableHeaderCell>{t('Valid from')}</TableHeaderCell>
               <TableHeaderCell>{t('Valid to')}</TableHeaderCell>
-              <TableHeaderCell>{bidirectional ? 'Above / Below' : t('Target ± Tolerance')}</TableHeaderCell>
+              <TableHeaderCell>{bidirectional ? t('Above / Below') : t('Target ± Tolerance')}</TableHeaderCell>
             </TableRow>
           </TableHeader>
           <TableBody>
             {setpointsQuery.data.map((sp) => (
               <TableRow key={sp.id}>
                 <TableCell>{formatDateTimeWithZone(sp.validFrom)}</TableCell>
-                <TableCell>{sp.validTo ? formatDateTimeWithZone(sp.validTo) : 'open-ended'}</TableCell>
+                <TableCell>{sp.validTo ? formatDateTimeWithZone(sp.validTo) : t('open-ended')}</TableCell>
                 <TableCell>
                   {bidirectional
                     ? `${sp.targetAbove ?? '—'} ± ${sp.toleranceAbove ?? '—'} / ${sp.targetBelow ?? '—'} ± ${sp.toleranceBelow ?? '—'}`
@@ -401,13 +401,14 @@ function ChoiceField({
   options: readonly { value: string; label: string }[];
   prompt?: string;
 }) {
+  const t = useT();
   return (
     <Field label={label} required hint={hint}>
       <Select value={value} onChange={(_, d) => onChange(d.value)}>
-        <option value="">{prompt}</option>
+        <option value="">{t(prompt)}</option>
         {options.map((o) => (
           <option key={o.value} value={o.value}>
-            {o.label}
+            {t(o.label)}
           </option>
         ))}
       </Select>

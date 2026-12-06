@@ -511,7 +511,7 @@ export function IssueDetailPage() {
               <EnlargeableTelemetryChart
                 title={primarySensor?.name || primarySensor?.externalSensorId || t('Telemetry')}
                 describedSensors={[{ deviceId: issueQuery.data?.deviceId, sensorId: primarySensorId ?? undefined, sensorName: primarySensor?.externalSensorId }]}
-                series={[{ label: sourceLevel ? `${primarySensor?.name || 'Sensor'} · ${t(sourceLevel.label)}` : primarySensor?.name || 'Sensor', points: chartQuery.data, bidirectional: !sourceLevel && primarySensor?.direction === 'bidirectional', direction: primarySensor?.direction, unitLabel: primarySensor?.unitLabel }]}
+                series={[{ label: sourceLevel ? `${primarySensor?.name || t('Sensor')} · ${t(sourceLevel.label)}` : primarySensor?.name || t('Sensor'), points: chartQuery.data, bidirectional: !sourceLevel && primarySensor?.direction === 'bidirectional', direction: primarySensor?.direction, unitLabel: primarySensor?.unitLabel }]}
                 mode="single"
                 showControlLimits
                 // The platform's full reference set, like Smart Analytics and the enlarged Live chart: Target, Tolerance, UCL3 / UCL2 / LCL2 / LCL3 and their bands.

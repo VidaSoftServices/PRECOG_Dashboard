@@ -35,7 +35,7 @@ export function ExportAllSensorsButton({ deviceId, fileDeviceName, sensors }: { 
   };
 
   return (
-    <Tooltip content="Download every Sensor of this Device as a sheet that Import Sensors can take back (to change many Sensors at once)" relationship="description">
+    <Tooltip content={t('Download every Sensor of this Device as a sheet that Import Sensors can take back (to change many Sensors at once)')} relationship="description">
       <Button icon={busy ? <Spinner size="tiny" /> : <ArrowDownload24Regular />} onClick={() => void exportAll()} disabled={busy || sensors.length === 0}>
         {t('Export all sensors')}</Button>
     </Tooltip>

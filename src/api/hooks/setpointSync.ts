@@ -4,6 +4,7 @@ import { attempt } from '@/api/rateLimited';
 import type { CreateSetpointRequest } from '@/api/hooks/setpoints';
 import { SETPOINT_COLUMNS } from '@/lib/sensorImport';
 import type { SensorSyncPlan } from '@/lib/setpointSheet';
+import { tr } from '@/lib/language';
 
 export interface SensorSyncOutcome {
   sensorName: string;
@@ -52,7 +53,7 @@ export async function applySetpointSync({ deviceId, plans, signal, onProgress }:
       if (r.ok) outcome.deleted += 1;
       else {
         deleteFailed = true;
-        outcome.failures.push(`Deleting the interval from ${interval.validFrom}: ${r.message}`);
+        outcome.failures.push(tr('Deleting the interval from {0}: {1}', interval.validFrom, r.message));
         if (r.stop) {
           stop = true;
           break;
@@ -80,11 +81,11 @@ export async function applySetpointSync({ deviceId, plans, signal, onProgress }:
       tick();
       if (r.ok) outcome.created += 1;
       else {
-        outcome.failures.push(`Creating the interval from ${body.validFrom}: ${r.message}`);
+        outcome.failures.push(tr('Creating the interval from {0}: {1}', body.validFrom, r.message));
         if (r.stop) return outcomes;
       }
     }
-    if (deleteFailed) outcome.failures.push('The new intervals of this Sensor were not created because a deletion failed - import the same sheet again.');
+    if (deleteFailed) outcome.failures.push(tr('The new intervals of this Sensor were not created because a deletion failed - import the same sheet again.'));
   }
   return outcomes;
 }

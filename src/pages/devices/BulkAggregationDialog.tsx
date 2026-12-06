@@ -88,7 +88,7 @@ function Choice({ label, hint, value, onChange, options }: { label: string; hint
         <option value="">{t('Choose…')}</option>
         {options.map((o) => (
           <option key={o.value} value={o.value}>
-            {o.label}
+            {t(o.label)}
           </option>
         ))}
       </Select>
@@ -194,7 +194,7 @@ export function BulkAggregationDialog({ deviceId, fileDeviceName, sensors, open,
       await new Promise<string>((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = () => resolve(String(reader.result ?? ''));
-        reader.onerror = () => reject(reader.error ?? new Error('The file could not be read.'));
+        reader.onerror = () => reject(reader.error ?? new Error(t('The file could not be read.')));
         reader.readAsText(file);
       }),
     );
@@ -228,7 +228,7 @@ export function BulkAggregationDialog({ deviceId, fileDeviceName, sensors, open,
       setResult(total);
       toast.success(t('Imported: {0} created, {1} switched on again, {2} updated, {3} already there.', total.created, total.reactivated, total.updated, total.alreadyExisted));
     } catch (error) {
-      setImportFailure(error instanceof Error ? error.message : 'The import stopped because of an error.');
+      setImportFailure(error instanceof Error ? error.message : t('The import stopped because of an error.'));
       if ((total.items?.length ?? 0) > 0) setResult(total);
     }
   };
@@ -265,7 +265,7 @@ export function BulkAggregationDialog({ deviceId, fileDeviceName, sensors, open,
     );
   };
 
-  const level = `${labelOf(TIME_SCALE_OPTIONS, timeScale)} · ${labelOf(AGGREGATION_FUNCTION_OPTIONS, aggregationFunction)}`;
+  const level = `${t(labelOf(TIME_SCALE_OPTIONS, timeScale))} · ${t(labelOf(AGGREGATION_FUNCTION_OPTIONS, aggregationFunction))}`;
   const shownProblems = parsed?.problems.slice(0, MAX_LISTED_PROBLEMS) ?? [];
   const buttonLabel =
     mode === 'import'
@@ -327,7 +327,7 @@ export function BulkAggregationDialog({ deviceId, fileDeviceName, sensors, open,
                     <Text size={200}>
                       {t('One row per Sensor and level:')}{' '}<code>{AGGREGATION_SHEET_HEADERS.join(', ')}</code>. <code>{t('SensorName')}</code> {t('is the Sensor’s external id;')}{' '}
                       <code>{t('TimeScale')}</code>, <code>{t('AggregationFunction')}</code>, <code>{t('Scale')}</code> {t('and')}{' '}<code>{t('Lookback')}</code> {t('are required,')}{' '}<code>{t('MinIssueScore')}</code> {t('and')}{' '}
-                      <code>{t('MinEvaluation')}</code> {t('are optional (defaults 1 and 10 %), and so is')}{' '}<code>{t('Calculate')}</code> {t('(true/false, default true; false = only aggregated, to look at the data, no anomaly or Issue). The time zone is the Device’s, there is no column for it. The column')}{' '}<code>{t('Level')}</code> {t('is ignored. A level a Sensor already has gets the sheet’s settings (listed as Updated).')}</Text>
+                      <code>{t('MinEvaluation')}</code> {t('are optional (defaults 1 and 10 %), and so is')}{' '}<code>{t('Calculate')}</code> {t('(true/false, default true; false = only aggregated, to look at the data, no anomaly or Issue). The time zone is the Device’s, there is no column for it. The column')}{' '}<code>Level</code> {t('is ignored. A level a Sensor already has gets the sheet’s settings (listed as Updated).')}</Text>
                     )}
                     <div style={{ display: 'flex', gap: tokens.spacingHorizontalS, alignItems: 'center', flexWrap: 'wrap' }}>
                       {mode === 'import' && (
