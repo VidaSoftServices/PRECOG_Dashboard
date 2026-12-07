@@ -715,7 +715,7 @@ export function PlatformServersPage() {
         <MessageBar intent="warning" style={{ marginBottom: tokens.spacingVerticalM }}>
           <MessageBarBody>
             <MessageBarTitle>{t('No master is set')}</MessageBarTitle>
-            {t('Say which server is the master: Edit server, Role. Nothing changes for the Devices by this yet.')}
+            {t('Say which server is the master: Edit server, Role. Until then no Device is accepted.')}
           </MessageBarBody>
         </MessageBar>
       )}
@@ -739,7 +739,7 @@ export function PlatformServersPage() {
         ),
       )}
       <Text size={200} className={styles.muted} block>
-        {t('A change here does not restart or reconfigure any server: the registry only records where things live. The Devices are accepted as before.')}
+        {t('A change here does not restart or reconfigure any server. One thing acts at once: while no server is the master, no Device is accepted.')}
       </Text>
     </>
   );

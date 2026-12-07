@@ -102,11 +102,11 @@ export const HU_SERVERS: Record<string, string> = {
   'The servers of this installation: the master and every further server. Each server has its own database; here you say which companies it serves and with which Device ids, create its key and test the connection to it.':
     'A telepítés szerverei: a master és minden további szerver. Minden szervernek saját adatbázisa van; itt adod meg, mely cégeket szolgálja ki és mely eszközazonosítókkal, itt hozod létre a kulcsát, és itt teszteled a kapcsolatot.',
   'No master is set': 'Nincs beállítva master',
-  'Say which server is the master: Edit server, Role. Nothing changes for the Devices by this yet.':
-    'Add meg, melyik szerver a master: Szerver szerkesztése, Szerepkör. Az eszközök számára ettől egyelőre semmi nem változik.',
+  'Say which server is the master: Edit server, Role. Until then no Device is accepted.':
+    'Add meg, melyik szerver a master: Szerver szerkesztése, Szerepkör. Addig a szerver egyetlen eszközt sem fogad.',
   'Add the first one: the server this installation runs on, with the role Master.': 'Vedd fel az elsőt: azt a szervert, amelyen ez a telepítés fut, Master szerepkörrel.',
-  'A change here does not restart or reconfigure any server: the registry only records where things live. The Devices are accepted as before.':
-    'Az itteni változtatás egyetlen szervert sem indít újra és nem állít át: a nyilvántartás csak azt rögzíti, mi hol él. Az eszközöket a rendszer ugyanúgy fogadja, mint eddig.',
+  'A change here does not restart or reconfigure any server. One thing acts at once: while no server is the master, no Device is accepted.':
+    'Az itteni módosítás egyetlen szervert sem indít újra és nem állít át. Egy dolog azonnal hat: amíg egyik szerver sem master, a rendszer egyetlen eszközt sem fogad.',
   'Server id (Server__Id): {0}': 'Szerverazonosító (Server__Id): {0}',
   '{0} is a standby of this server - change or delete that one first.': 'A(z) {0} ennek a szervernek a tartaléka – előbb azt módosítsd vagy töröld.',
   'Test connection': 'Kapcsolat tesztelése',
