@@ -43,6 +43,8 @@ interface AuthContextValue {
   loginError: string | null;
   login: (userName: string, password: string) => Promise<void>;
   logout: () => void;
+  /** The signed-in person switches the e-mail about new Issues on or off for themself; the profile shown here follows at once. Rejects when the API refuses. */
+  setEmailNotification: (enabled: boolean) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -116,6 +118,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUserDetails(unwrap(result));
   }, []);
 
+  const setEmailNotification = useCallback(async (enabled: boolean) => {
+    unwrap(await apiClient.PUT('/api/User/EmailNotification', { body: { enabled } }));
+    setUserDetails((current) => (current ? { ...current, emailNotification: enabled } : current));
+  }, []);
+
   useEffect(() => {
     if (session) {
       fetchUserDetails().catch(() => {
@@ -177,6 +184,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       hasRole: userDetails === null ? true : (userDetails.hasRole ?? true),
       companyDisabled: userDetails?.companyDisabled ?? false,
       userDetails,
+      setEmailNotification,
       sessionExpired,
       restoring,
       userName,
@@ -185,7 +193,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       login,
       logout,
     }),
-    [session, userDetails, sessionExpired, restoring, userName, loginPending, loginError, login, logout],
+    [session, userDetails, sessionExpired, restoring, userName, loginPending, loginError, login, logout, setEmailNotification],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

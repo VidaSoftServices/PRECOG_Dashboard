@@ -159,4 +159,9 @@ export const HU_ACCOUNTS: Record<string, string> = {
   'Choose an image file.': 'Válasszon egy képfájlt.',
   'The logo must be at most 512 KB.': 'A logó legfeljebb 512 KB lehet.',
   'No logo was uploaded.': 'Nincs feltöltött logó.',
+  // the account menu: everybody switches the Issue e-mail for themself
+  'E-mail me about new Issues': 'E-mail az új problémákról',
+  'You will get an e-mail about new Issues': 'Mostantól e-mailt kapsz az új problémákról',
+  'You will get no e-mail about new Issues': 'Mostantól nem kapsz e-mailt az új problémákról',
+  'The e-mail setting could not be saved': 'Az e-mail beállítást nem sikerült menteni',
 };
