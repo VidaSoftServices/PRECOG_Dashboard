@@ -47,8 +47,15 @@ export function IssueListPage() {
   const t = useT();
   const styles = useStyles();
   const navigate = useNavigate();
-  const { isAdmin } = useAuth();
+  const { isAdmin, isPlatformAdmin, userDetails, setEmailNotification } = useAuth();
   const toast = useAppToast();
+  const issueEmailOn = userDetails?.emailNotification ?? false;
+  // everybody switches the e-mail about new Issues for themself; the platform administrator has no profile to send it to
+  const setIssueEmail = (next: boolean) => {
+    setEmailNotification(next)
+      .then(() => toast.success(next ? t('You will get an e-mail about new Issues') : t('You will get no e-mail about new Issues')))
+      .catch(() => toast.error(t('The e-mail setting could not be saved')));
+  };
   const [includeMembers, setIncludeMembers] = useState(false);
   const [reviewFilter, setReviewFilter] = useState('all');
   const [groupMode, setGroupMode] = useState(false);
@@ -151,6 +158,9 @@ export function IssueListPage() {
           ))}
         </Select>
         <Switch checked={includeMembers} onChange={(_, d) => setIncludeMembers(d.checked)} label={t('Include grouped members (audit view)')} />
+        {userDetails != null && !isPlatformAdmin && (
+          <Switch checked={issueEmailOn} onChange={(_, d) => setIssueEmail(d.checked)} label={t('E-mail me about new Issues')} title={userDetails.email ?? undefined} />
+        )}
       </div>
 
       {issuesQuery.isLoading && <LoadingState label={t('Loading issues…')} />}

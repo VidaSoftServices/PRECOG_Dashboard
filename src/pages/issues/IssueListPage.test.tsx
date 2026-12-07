@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { FluentProvider, webLightTheme } from '@fluentui/react-components';
@@ -16,9 +17,16 @@ const issue = (id: number, primarySensorId: number | null) => ({
   measuredAtFrom: '2026-11-19T10:00:00Z', measuredAtTo: '2026-11-19T10:05:00Z',
 });
 
+const emailCalls: unknown[] = [];
+
 function mockApi(issues: unknown[]) {
+  emailCalls.length = 0;
   fetchMock().mockImplementation(async (input: RequestInfo | URL) => {
     const path = new URL((input as Request).url).pathname;
+    if (path === '/api/User/EmailNotification' && (input as Request).method === 'PUT') {
+      emailCalls.push(await (input as Request).clone().json());
+      return new Response(null, { status: 204 });
+    }
     let body: unknown = [];
     if (path === '/api/Devices') body = DEVICES;
     else if (path === '/api/Devices/1/Sensors') body = [{ id: 11, name: 'Vibration X', externalSensorId: 'vx', direction: 'lowerisbetter', enabled: true }];
@@ -65,6 +73,16 @@ describe('IssueListPage', () => {
     renderPage();
     expect(await screen.findByText('E-mail sent')).toBeInTheDocument();
     expect(screen.getAllByText('E-mail sent')).toHaveLength(1);
+  });
+
+  it('lets the User switch the e-mail about new Issues on for themself', async () => {
+    mockApi([issue(9, 11)]);
+    renderPage();
+    const toggle = await screen.findByRole('switch', { name: 'E-mail me about new Issues' });
+    expect(toggle).not.toBeChecked();
+    await userEvent.setup().click(toggle);
+    await waitFor(() => expect(emailCalls).toEqual([{ enabled: true }]));
+    await waitFor(() => expect(toggle).toBeChecked());
   });
 
   it('shows no e-mail mark when no Issue was mailed', async () => {

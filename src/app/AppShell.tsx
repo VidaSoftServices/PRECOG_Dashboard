@@ -22,7 +22,6 @@ import {
   MenuPopover,
   MenuList,
   MenuItem,
-  MenuItemCheckbox,
   MenuItemRadio,
   Text,
   makeStyles,
@@ -38,7 +37,6 @@ import {
 } from '@fluentui/react-icons';
 import { navEntries, visibleNavEntries } from './navConfig';
 import { useAuth } from '@/auth/AuthContext';
-import { useAppToast } from '@/components/ToastProvider';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { LANGUAGES, useLanguage, useT } from '@/lib/language';
 import { Translate24Regular } from '@fluentui/react-icons';
@@ -219,16 +217,7 @@ export function AppShell() {
     if (isCompact && !wasCompact.current) setDrawerOpen(false);
     wasCompact.current = isCompact;
   }, [isCompact]);
-  const { isAdmin, isPlatformAdmin, hasAuthorizedCompany, hasRole, companyDisabled, userDetails, logout, setEmailNotification } = useAuth();
-  const toast = useAppToast();
-  const issueEmailOn = userDetails?.emailNotification ?? false;
-  // everybody switches the e-mail about new Issues for themself; the platform administrator has no profile to send it to
-  const toggleIssueEmail = () => {
-    const next = !issueEmailOn;
-    setEmailNotification(next)
-      .then(() => toast.success(next ? t('You will get an e-mail about new Issues') : t('You will get no e-mail about new Issues')))
-      .catch(() => toast.error(t('The e-mail setting could not be saved')));
-  };
+  const { isAdmin, isPlatformAdmin, hasAuthorizedCompany, hasRole, companyDisabled, userDetails, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const crumbs = useCrumbs();
@@ -311,7 +300,7 @@ export function AppShell() {
             <LanguageMenu />
             <ThemeMenu />
             <ToolbarDivider />
-            <Menu checkedValues={{ issueEmail: issueEmailOn ? ['on'] : [] }} onCheckedValueChange={toggleIssueEmail}>
+            <Menu>
               <MenuTrigger disableButtonEnhancement>
                 <ToolbarButton
                   icon={<Avatar name={userDetails?.displayName ?? undefined} size={24} />}
@@ -322,11 +311,6 @@ export function AppShell() {
               </MenuTrigger>
               <MenuPopover>
                 <MenuList>
-                  {userDetails != null && !isPlatformAdmin && (
-                    <MenuItemCheckbox name="issueEmail" value="on" secondaryContent={userDetails.email ?? undefined}>
-                      {t('E-mail me about new Issues')}
-                    </MenuItemCheckbox>
-                  )}
                   <MenuItem icon={<ArrowExit20Regular />} onClick={logout}>
                     {t('Sign out')}
                   </MenuItem>
