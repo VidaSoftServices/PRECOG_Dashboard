@@ -1,16 +1,14 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { FluentProvider, webLightTheme } from '@fluentui/react-components';
-import { ReplicationSection, envSnippet } from './ReplicationSection';
+import { ReplicationSection } from './ReplicationSection';
 import { AppToastProvider } from '@/components/ToastProvider';
 import * as authStore from '@/auth/authStore';
 import { setLanguage } from '@/lib/language';
 import { fetchMock } from '@/test/mockFetch';
 import type { ServerDto } from '@/api/hooks/servers';
-
-vi.mock('@/auth/AuthContext', () => ({ useAuth: () => ({ isAdmin: true }) }));
 
 const SERVER: ServerDto = {
   id: 8,
@@ -21,8 +19,9 @@ const SERVER: ServerDto = {
   enabled: true,
   deviceCount: 1,
   isThisServer: false,
-  hasReplicationKey: true,
-  replicationKeyCreatedAt: '2026-11-20T10:00:00Z',
+  role: 'DataServer',
+  hasKey: true,
+  keyCreatedAt: '2026-11-20T10:00:00Z',
   replicationLastPullAt: new Date(Date.now() - 30_000).toISOString(),
   replicationInSync: true,
   replicationLastError: null,
@@ -33,8 +32,6 @@ interface Recorded {
   origin: string;
   path: string;
 }
-
-const SECRET = 'invented-one-time-secret-value';
 
 function mockApi(overrides: Record<string, { status: number; body?: unknown }> = {}): Recorded[] {
   const calls: Recorded[] = [];
@@ -48,14 +45,14 @@ function mockApi(overrides: Record<string, { status: number; body?: unknown }> =
   return calls;
 }
 
-function renderSection(server: ServerDto, platform = true) {
+function renderSection(server: ServerDto, canCheck = true) {
   authStore.setSession({ token: 'abc', principalType: 'User', expiresAt: new Date(Date.now() + 60_000).toISOString() });
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   return render(
     <FluentProvider theme={webLightTheme}>
       <QueryClientProvider client={queryClient}>
         <AppToastProvider>
-          <ReplicationSection server={server} manage={platform ? { companyId: 5 } : undefined} />
+          <ReplicationSection server={server} canCheck={canCheck} />
         </AppToastProvider>
       </QueryClientProvider>
     </FluentProvider>,
@@ -67,58 +64,35 @@ vi.setConfig({ testTimeout: 30_000 });
 beforeEach(() => setLanguage('en'));
 
 describe('ReplicationSection', () => {
-  it('shows nothing for the master itself', () => {
+  it('shows nothing for the server that answers, nor for the master', () => {
     mockApi();
-    const { container } = renderSection({ ...SERVER, isThisServer: true });
-    expect(container.textContent).toBe('');
+    expect(renderSection({ ...SERVER, isThisServer: true }).container.textContent).toBe('');
+    expect(renderSection({ ...SERVER, role: 'Master' }).container.textContent).toBe('');
   });
 
-  it('shows the key, what the master saw of the last pull, and the last error', () => {
+  it('shows what the master saw of the last pull and the last error, and has no key buttons (the key is made on the Servers page)', () => {
     mockApi();
     renderSection({ ...SERVER, replicationInSync: false, replicationLastError: 'Could not apply the snapshot.' });
-    expect(screen.getByText('Key issued')).toBeInTheDocument();
     expect(screen.getByText('Behind')).toBeInTheDocument();
+    expect(screen.getByText(/Last pull seen by the master/)).toBeInTheDocument();
     expect(screen.getByText('Could not apply the snapshot.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Create a new key' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /key/i })).not.toBeInTheDocument();
   });
 
   it('says there is no key, and has no pull to report', () => {
     mockApi();
-    renderSection({ ...SERVER, hasReplicationKey: false, replicationKeyCreatedAt: null, replicationLastPullAt: null, replicationInSync: null });
-    expect(screen.getByText('No key')).toBeInTheDocument();
+    renderSection({ ...SERVER, hasKey: false, keyCreatedAt: null, replicationLastPullAt: null, replicationInSync: null });
     expect(screen.getByText(/Without a key this server cannot pull/)).toBeInTheDocument();
     expect(screen.queryByText('Up to date')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Create replication key' })).toBeInTheDocument();
   });
 
-  it('creates a key, shows the .env lines ONCE, and drops the secret when the dialog closes', async () => {
-    const calls = mockApi({ 'POST /api/Platform/Companies/5/Servers/8/ReplicationSecret': { status: 200, body: { secret: SECRET } } });
-    const user = userEvent.setup();
-    renderSection(SERVER);
-
-    await user.click(screen.getByRole('button', { name: 'Create a new key' }));
-    const dialog = await screen.findByRole('dialog', {}, { timeout: 10_000 });
-    const lines = (within(dialog).getByRole('textbox') as HTMLTextAreaElement).value;
-    expect(lines).toContain('Server__Role=Replica');
-    expect(lines).toContain('Server__Id=8');
-    expect(lines).toContain(`Server__ReplicationSecret=${SECRET}`);
-    expect(calls.filter((c) => c.method === 'POST' && c.path.endsWith('/ReplicationSecret'))).toHaveLength(1);
-
-    await user.click(within(dialog).getByRole('button', { name: 'Close' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    expect(document.body.textContent).not.toContain(SECRET);
-  });
-
-  it('revokes the key after a confirmation', async () => {
-    const calls = mockApi({ 'DELETE /api/Platform/Companies/5/Servers/8/ReplicationSecret': { status: 204 } });
-    const user = userEvent.setup();
-    renderSection(SERVER);
-
-    await user.click(screen.getByRole('button', { name: 'Revoke key' }));
-    const dialog = await screen.findByRole('dialog', {}, { timeout: 10_000 });
-    expect(calls.some((c) => c.method === 'DELETE')).toBe(false);
-    await user.click(within(dialog).getByRole('button', { name: 'Revoke key' }));
-    await waitFor(() => expect(calls.some((c) => c.method === 'DELETE' && c.path === '/api/Platform/Companies/5/Servers/8/ReplicationSecret')).toBe(true));
+  it('does not offer to call the other server to someone who may not (canCheck false), nor for a disabled server', () => {
+    mockApi();
+    renderSection(SERVER, false);
+    expect(screen.getByText('Up to date')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Check replica' })).not.toBeInTheDocument();
+    renderSection({ ...SERVER, enabled: false });
+    expect(screen.queryByRole('button', { name: 'Check replica' })).not.toBeInTheDocument();
   });
 
   it('asks the replica itself for its state, and "Sync now" pulls on that server', async () => {
@@ -149,11 +123,5 @@ describe('ReplicationSection', () => {
     await user.click(screen.getByRole('button', { name: 'Check replica' }));
     expect(await screen.findByText(/answers as a master, not as a replica/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Sync now' })).not.toBeInTheDocument();
-  });
-
-  it('builds the .env lines', () => {
-    expect(envSnippet(SERVER, 'k', 'https://master.example.test')).toBe(
-      'Server__Role=Replica\nServer__Id=8\nServer__MasterUrl=https://master.example.test\nServer__ReplicationSecret=k',
-    );
   });
 });

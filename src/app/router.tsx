@@ -134,6 +134,16 @@ export const router = createBrowserRouter([
             ],
           },
           {
+            path: 'platform/servers',
+            element: <RequirePlatformAdmin />,
+            children: [
+              {
+                index: true,
+                lazy: () => import('@/pages/platform/PlatformServersPage').then((m) => ({ Component: m.PlatformServersPage })),
+              },
+            ],
+          },
+          {
             path: 'admin/readers',
             element: <RequireAdmin />,
             children: [

@@ -1317,7 +1317,7 @@ export interface paths {
         get?: never;
         /**
          * Say which registered server of the Company a Device lives on. Requires Company Admin.
-         * @description Idempotent. ServerId null takes the Device off every server. The server must belong to the caller's Company; when it has a reserved Device id range the Device id must lie inside it (409 otherwise), so that two servers of one Company never own the same id. Audited (device.server).
+         * @description Idempotent. ServerId null takes the Device off every server. The server must serve the caller's Company (400 otherwise); when the Company has a reserved Device id range there the Device id must lie inside it (409 otherwise), so that two servers of one Company never own the same id. Audited (device.server).
          */
         put: operations["Devices_AssignDeviceServer"];
         post?: never;
@@ -1438,7 +1438,7 @@ export interface paths {
         put?: never;
         /**
          * Revoke one Device credential. Requires Company Admin. Idempotent - revoking an already-revoked credential succeeds without changing its RevokedAt.
-         * @description Effective immediately: the revoked credential can no longer obtain a new 15-minute Device token, though any token issued before revocation remains valid only until it naturally expires (up to 15 minutes). Revoking the Device's only active credential leaves it unable to authenticate until a new one is provisioned/rotated. Requires an authenticated Company Admin.
+         * @description Effective immediately: the revoked credential can no longer obtain a new 15-minute Device token, and a token that was already issued from it is refused (401) at its next request, because every Device-authenticated request re-checks the credential against the server's database (a Device that reports to a replica server: once the revocation has been replicated there). Revoking the Device's only active credential leaves it unable to authenticate until a new one is provisioned/rotated. Requires an authenticated Company Admin.
          */
         post: operations["Devices_RevokePrincipalCredential"];
         delete?: never;
@@ -1538,7 +1538,7 @@ export interface paths {
         put?: never;
         /**
          * Upload a firmware image for a Device. Company Admin only.
-         * @description Multipart form: `file` (the PlatformIO firmware.bin), and an optional `note` (at most 500). The version label of the release is the one the firmware carries (its FIRMWARE_VERSION), "build-" and the start of the SHA-256 when it carries none. The image is checked before it is stored: at most 4 MB, the first 128 KB hold the second stage loader (its "SFU version" mark), and the application behind it starts with a valid stack pointer and reset vector. Nothing is installed by this call: assign the release (PUT .../Assign) for the Device to pick it up. 409 when the same image was uploaded for this Device already, 400 for an image that is not a firmware of this kind.
+         * @description Multipart form: `file` (the PlatformIO firmware.bin), and an optional `note` (at most 500). The version label of the release is the one the firmware carries (its FIRMWARE_VERSION), "build-" and the start of the SHA-256 when it carries none. The image is checked before it is stored: at most 1,507,328 bytes (what the code flash of the Device holds behind its first stage bootloader; a larger one is refused with 400), the first 128 KB hold the second stage loader (its "SFU version" mark), and the application behind it starts with a valid stack pointer and reset vector. Nothing is installed by this call: assign the release (PUT .../Assign) for the Device to pick it up. 409 when the same image was uploaded for this Device already, 400 for an image that is not a firmware of this kind.
          */
         post: operations["Firmware_Upload"];
         delete?: never;
@@ -1868,7 +1868,7 @@ export interface paths {
         };
         /**
          * List the caller's Company categories. Readable by any authenticated human of the Company.
-         * @description Read-only. Returns the Company-scoped, extensible category catalog (CLAUDE.md "Issue categories are Company-scoped and extensible, not enum-backed") - includes both enabled and retired categories so historical Issue assignments remain interpretable.
+         * @description Read-only. Returns the Company-scoped, extensible category catalog (CLAUDE.md "Issue categories are Company-scoped and extensible, not enum-backed"). By default only the enabled categories (what a new assignment is chosen from); includeRetired=true adds the retired ones, so historical Issue assignments remain interpretable. A DevicePrincipal gets 403.
          */
         get: operations["IssueCategories_GetCategories"];
         put?: never;
@@ -2471,8 +2471,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get the status/result of a job. Only the requester or a Company Admin may retrieve it.
-         * @description Read-only. Poll this after receiving 202 from POST Jobs. Status transitions through the durable OllamaJob record (Queued/Processing/Completed/Failed/Cancelled); ResultText is populated only once Completed.
+         * Get the status/result of a job. A Company Admin, the requester, and any human who has access to the job's Device may retrieve it.
+         * @description Read-only. Poll this after receiving 202 from POST Jobs until the status is terminal. Status transitions through the durable OllamaJob record: Queued -> Processing -> Succeeded or Failed, or Queued -> Cancelled. The terminal success value is "Succeeded"; ResultText is populated only once Succeeded, ErrorMessage only once Failed. A job of another Company, or of a Device the caller cannot see (unless the caller requested it), is 404. A DevicePrincipal gets 403.
          */
         get: operations["Ollama_GetJob"];
         put?: never;
@@ -2493,8 +2493,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Cancel a job that has not started processing yet. Only the requester or a Company Admin may cancel it. Once a worker has picked up the job (Processing), it can no longer be cancelled - the in-process bounded queue has no mechanism to interrupt an in-flight Ollama call.
-         * @description Only effective while the job is still Queued. Returns a conflict outcome if it is already Processing, Completed, Failed, or Cancelled - the caller should poll GET Jobs/{jobId} instead of retrying the cancel.
+         * Cancel a job that has not started processing yet. Whoever may retrieve the job may cancel it: a Company Admin, the requester, and any human who has access to the job's Device. Once a worker has picked up the job (Processing), it can no longer be cancelled - the in-process bounded queue has no mechanism to interrupt an in-flight Ollama call.
+         * @description Only effective while the job is still Queued. Returns a conflict outcome if it is already Processing, Succeeded, Failed, or Cancelled - the caller should poll GET Jobs/{jobId} instead of retrying the cancel.
          */
         post: operations["Ollama_CancelJob"];
         delete?: never;
@@ -2755,7 +2755,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/Platform/Companies/{companyId}/Servers": {
+    "/api/Platform/Servers": {
         parameters: {
             query?: never;
             header?: never;
@@ -2763,23 +2763,23 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List the servers of a Company. Platform administrator only.
-         * @description Read-only: the Company's registered servers (address, port, TLS, reserved Device id range) and how many Devices live on each.
+         * List every server of the installation. Platform administrator only.
+         * @description Read-only: the registered servers (address, port, TLS, role), the Companies each serves with their Device id ranges, how many Devices live on each, whether a key was issued, and for the entry this process is whether its own .env holds that key (thisServerKeyState).
          */
-        get: operations["Platform_GetCompanyServers"];
+        get: operations["Platform_GetServers"];
         put?: never;
         /**
-         * Register a server of a Company. Platform administrator only.
-         * @description Name unique within the Company; Address a host name, DNS name, IPv4 or IPv6 address (no scheme, port or path); optional Port; optional reserved Device id range (both ends, 1-32767, no overlap with another server of the Company). Audited (server.create). Only the platform administrator can do this - a Company Admin only reads the registry.
+         * Register a server of the installation. Platform administrator only.
+         * @description Name unique in the installation; Address a host name, DNS name, IPv4 or IPv6 address (no scheme, port or path); optional Port; Role Master, DataServer (default) or Standby (an installation has at most one Master; a Standby names the server it is the copy of in standbyOfServerId). The Companies it serves are added with PUT Servers/{serverId}/Companies/{companyId}. Only the platform administrator can do this - a Company Admin only reads the servers of the own Company.
          */
-        post: operations["Platform_CreateCompanyServer"];
+        post: operations["Platform_CreateServer"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/Platform/Companies/{companyId}/Servers/{serverId}": {
+    "/api/Platform/Servers/{serverId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -2788,22 +2788,46 @@ export interface paths {
         };
         get?: never;
         /**
-         * Change the settings of a server of a Company. Platform administrator only.
-         * @description Replaces every setting. A reserved Device id range must contain the id of every Device already assigned to the server (409 otherwise). Audited (server.update).
+         * Change the settings of a server. Platform administrator only.
+         * @description Replaces every setting (not the Companies it serves and not its key). A server becomes a Standby only while it serves no Company, holds no Device and has no standby of its own (409 otherwise). Audited (server.update).
          */
-        put: operations["Platform_UpdateCompanyServer"];
+        put: operations["Platform_UpdateServer"];
         post?: never;
         /**
-         * Remove a server from a Company's registry. Platform administrator only.
-         * @description Refused (409) while Devices are assigned to it - move them first. Idempotent otherwise: 204 also when the server is already gone. Audited (server.delete).
+         * Remove a server from the registry. Platform administrator only.
+         * @description Refused (409) while Devices are assigned to it (move them first) or while another server is its standby. Idempotent otherwise: 204 also when the server is already gone. Audited (server.delete).
          */
-        delete: operations["Platform_DeleteCompanyServer"];
+        delete: operations["Platform_DeleteServer"];
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/Platform/Companies/{companyId}/Servers/{serverId}/ReplicationSecret": {
+    "/api/Platform/Servers/{serverId}/Companies/{companyId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Say that a server serves a Company, with the Device ids of that Company it may hand out. Platform administrator only.
+         * @description Adds the Company to the server, or replaces its Device id range there. The range is optional (both ends or neither, 1-32767); the ranges of one Company never overlap between servers (409 naming the other server), and a range must contain every Device of the Company already assigned to the server (409). A Standby takes no Companies (409). Audited under the Company (server.company.assign).
+         */
+        put: operations["Platform_SaveServerCompany"];
+        post?: never;
+        /**
+         * The server no longer serves the Company. Platform administrator only.
+         * @description Refused (409) while Devices of the Company are assigned to the server - move them first. Idempotent otherwise. Audited under the Company (server.company.remove).
+         */
+        delete: operations["Platform_RemoveServerCompany"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/Platform/Servers/{serverId}/Key": {
         parameters: {
             query?: never;
             header?: never;
@@ -2813,15 +2837,35 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Create the replication secret of a server (a replica). Platform administrator only.
-         * @description Returns the secret ONCE; only its hash is stored. Put it in the replica's .env as Server__ReplicationSecret (with Server__Id, Server__Role=Replica and Server__MasterUrl). Creating a new one invalidates the previous one. 409 for the master itself. Audited (server.replication.secret).
+         * Create the key of a server. Platform administrator only.
+         * @description Returns the key ONCE; only its hash is stored. Write it by hand into THAT server's .env as Server__Key (together with Server__Id; a replica also needs Server__Role=Replica and Server__MasterUrl) and recreate its container. Every server may have a key, the master too. Creating a new one invalidates the previous one. Audited (server.key), never with the key.
          */
-        post: operations["Platform_CreateReplicationSecret"];
+        post: operations["Platform_CreateServerKey"];
         /**
-         * Remove the replication secret of a server. Platform administrator only.
-         * @description The server can no longer pull from the master; it keeps working from the last state it received. Idempotent. Audited.
+         * Remove the key of a server. Platform administrator only.
+         * @description The server can no longer prove which registry entry it is; a replica can no longer pull from the master (it keeps working from the last state it received). Idempotent. Audited.
          */
-        delete: operations["Platform_RevokeReplicationSecret"];
+        delete: operations["Platform_RevokeServerKey"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/Platform/Servers/{serverId}/Test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test the connection to a server. Platform administrator only.
+         * @description Calls the server's address (8 second limit, no redirects) and says whether a PRECOG API answers there, its version, which registry entry and role that server runs with, the difference of the two clocks, and whether its .env holds the key issued for this entry (keyState). The key never travels: the server answers a random challenge with a keyed hash. For the entry this process is, it answers for itself without a network call. A server that cannot be reached is still 200, with reachable false and the reason in error.
+         */
+        post: operations["Platform_TestServer"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -3426,8 +3470,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List the servers of the caller's Company.
-         * @description Read-only. Human Admins and Readers of the Company; a DevicePrincipal receives 403. Each server carries how many Devices are assigned to it.
+         * List the servers that serve the caller's Company.
+         * @description Read-only. Human Admins and Readers of the Company; a DevicePrincipal receives 403. Each server carries the Company's Device id range on it and how many of the Company's Devices are assigned to it. A server that serves only other Companies is not listed.
          */
         get: operations["Servers_GetServers"];
         put?: never;
@@ -3868,7 +3912,7 @@ export interface components {
         AssignDeviceServerRequest: {
             /**
              * Format: int64
-             * @description The server of the Company, or null to take the Device off every server.
+             * @description A server that serves the Company, or null to take the Device off every server.
              */
             serverId?: number | null;
         };
@@ -5314,7 +5358,7 @@ export interface components {
             revokedAt?: string | null;
             /**
              * Format: date-time
-             * @description Read-only. UTC timestamp of this credential's last successful use, or null if it has never been used.
+             * @description Read-only. UTC timestamp of the last successful token request made with this credential's Secret, or null if it has never been used.
              */
             lastUsedAt?: string | null;
         };
@@ -5901,6 +5945,15 @@ export interface components {
              *     null in lists and while no summary has succeeded.
              */
             summaryText?: string | null;
+            /**
+             * @description Read-only. The system's base feedback in English for an Issue nobody has given feedback on (Message is empty): whether a similar stored fault was
+             *     found, what the indicator's description says a change of it can point to (or that it has no description), and what the statistics returned (the
+             *     calculation's sentence and, for an Issue of an aggregation level, the numbers). Plain text with line breaks, made only from stored data (no language
+             *     model), calculated when read and never stored. Filled ONLY by `GET /api/Issue/{issueId}`; null in lists and when the Issue has a Message.
+             */
+            baseFeedbackEn?: string | null;
+            /** @description Read-only. The same base feedback in Hungarian - see VidaSoft.API.DataFlow.IssueDto.BaseFeedbackEn. */
+            baseFeedbackHu?: string | null;
             /**
              * Format: date-time
              * @description Read-only. UTC timestamp the Issue e-mail notification reached at least one recipient, or null when no e-mail was sent (switched off, nobody subscribed to notify, every attempt failed, the Issue lies in the past, or the e-mail is still pending). An Issue is mailed at most once. For an Issue mailed before this field was stored it is the time of the e-mail's audit event.
@@ -6579,7 +6632,7 @@ export interface components {
              * @description Read-only, server-generated. Client-facing correlation identifier for cross-referencing logs/support requests.
              */
             correlationId?: string;
-            /** @description Read-only. Queued, Processing, Completed, Failed, or Cancelled. */
+            /** @description Read-only. Queued, Processing, Succeeded, Failed, or Cancelled (the names of DataAccess.Enums.OllamaJobStatus). Succeeded, Failed and Cancelled are terminal. */
             status?: string | null;
             /** @description "User", "DevicePrincipal", or "System" - see DataAccess.Enums.ActorType. Auditability of who actually triggered this job (CLAUDE.md "auditability"). */
             actorType?: string | null;
@@ -6598,7 +6651,7 @@ export interface components {
              * @description Read-only. UTC timestamp the job reached a terminal state, or null while still active.
              */
             completedAt?: string | null;
-            /** @description Read-only. The generated summary text, populated only once Status is Completed. */
+            /** @description Read-only. The generated summary text (at most 440 characters), populated only once Status is Succeeded. */
             resultText?: string | null;
             /** @description Read-only. Safe failure description, populated only once Status is Failed. Never contains raw model output or internal exception detail. */
             errorMessage?: string | null;
@@ -6662,6 +6715,83 @@ export interface components {
              * @description When the uploaded logo last changed (UTC); null when there is none.
              */
             logoUpdatedAt?: string | null;
+        };
+        /** @description One server of the installation, as the platform administrator manages it (GET /api/Platform/Servers). */
+        PlatformServerDto: {
+            /**
+             * Format: int64
+             * @description Read-only, server-generated identifier of the server (use it in PUT /api/Devices/{deviceId}/Server and the platform administrator's /api/Platform/Servers operations).
+             */
+            id?: number;
+            /** @description The name of the server, unique in the installation. */
+            name?: string | null;
+            /** @description Host name, DNS name or IP address (no scheme, port or path). */
+            address?: string | null;
+            /**
+             * Format: int32
+             * @description Optional port (1 to 65535); null means the default port of the scheme.
+             */
+            port?: number | null;
+            /** @description True: the Dashboard reaches the server with https. */
+            useTls?: boolean;
+            /** @description False: the server stays registered but is not used. */
+            enabled?: boolean;
+            /** @description What the server is for: Master (the one place where Companies, users, Devices and DevicePrincipals are changed), DataServer or Standby (a copy of another server; only recorded so far). */
+            role?: string | null;
+            /**
+             * Format: int32
+             * @description GET /api/Servers: the first Device id of the caller's Company this server may hand out (inclusive), or null for no reserved range. Always null in the platform administrator's list (see Companies there).
+             */
+            deviceIdFrom?: number | null;
+            /**
+             * Format: int32
+             * @description GET /api/Servers: the last Device id of the caller's Company this server may hand out (inclusive), or null. Always null in the platform administrator's list.
+             */
+            deviceIdTo?: number | null;
+            /** @description Free notes of the platform administrator, or null. */
+            notes?: string | null;
+            /**
+             * Format: date-time
+             * @description Read-only. When the server was registered (UTC).
+             */
+            createdAt?: string;
+            /**
+             * Format: int32
+             * @description How many Devices are assigned to this server (GET /api/Servers: of the caller's Company; the platform administrator's list: of every Company).
+             */
+            deviceCount?: number;
+            /** @description True for the registry entry this process is (the Server__Id setting). */
+            isThisServer?: boolean;
+            /** @description True when a key was issued for this server. The key itself is never returned again. */
+            hasKey?: boolean;
+            /**
+             * Format: date-time
+             * @description When the key was created (UTC), or null.
+             */
+            keyCreatedAt?: string | null;
+            /**
+             * Format: date-time
+             * @description When this server last pulled from the master (UTC), as the master saw it; null when it has not pulled since the master started. Only the master knows it.
+             */
+            replicationLastPullAt?: string | null;
+            /** @description True when the server reported the version the master sent in its last pull (it is up to date); false when it is behind; null when unknown. */
+            replicationInSync?: boolean | null;
+            /** @description The last problem the server reported (it could not reach the master, or could not apply the snapshot), or null. */
+            replicationLastError?: string | null;
+            /**
+             * Format: int64
+             * @description For a Standby: the server it is the copy of. Null for the other roles.
+             */
+            standbyOfServerId?: number | null;
+            /** @description The name of the server a Standby is the copy of, or null. */
+            standbyOfServerName?: string | null;
+            /** @description The Companies this server serves, by name, each with its Device id range on this server. */
+            companies?: components["schemas"]["ServerCompanyDto"][] | null;
+            /**
+             * @description Only for the entry this process is (IsThisServer): whether the key in this server's own .env (Server__Key) is the one issued here -
+             *     Matches, DoesNotMatch, NotSetOnServer (the .env has none) or NoKeyIssued (no key was created for this entry). Null for every other server (use the connection test).
+             */
+            thisServerKeyState?: string | null;
         };
         /** @description A User as the platform administrator sees it across all Companies. */
         PlatformUserDto: {
@@ -7019,11 +7149,6 @@ export interface components {
             /** @description True when the User had a history (reviewed Issues, requested trainings, ...) and was therefore deactivated instead of deleted: it cannot sign in or reach the Company, the old records keep its name. */
             deactivated?: boolean;
         };
-        /** @description A newly created replication secret. It is shown ONCE: put it in the replica's .env as Server__ReplicationSecret. */
-        ReplicationSecretDto: {
-            /** @description The secret. Not stored; creating a new one invalidates this one. */
-            secret?: string | null;
-        };
         /** @description The replication state of the server answering (the master or a replica), for the Servers page. */
         ReplicationStatusDto: {
             /** @description Master or Replica. */
@@ -7035,7 +7160,7 @@ export interface components {
             serverId?: number | null;
             /** @description Replica only: the master address it pulls from (no secret), or null. */
             masterUrl?: string | null;
-            /** @description Replica only: true when the master address, the secret and the server id are all set. */
+            /** @description Replica only: true when the master address, the server's key and the server id are all set. */
             configured?: boolean;
             /**
              * Format: int32
@@ -7071,9 +7196,22 @@ export interface components {
              */
             reviewState: string | null;
         };
-        /** @description Create or replace the settings of a server. */
+        /** @description Which Device ids of a Company a server may hand out. */
+        SaveServerCompanyRequest: {
+            /**
+             * Format: int32
+             * @description Both ends of the reserved Device id range or neither; 1 .. 32767, From not above To, no overlap with the range the Company has on another server.
+             */
+            deviceIdFrom?: number | null;
+            /**
+             * Format: int32
+             * @description Last Device id of the reserved range (see DeviceIdFrom), or null.
+             */
+            deviceIdTo?: number | null;
+        };
+        /** @description Create or replace the settings of a server of the installation. */
         SaveServerRequest: {
-            /** @description Required, unique within the Company, at most 200 characters. */
+            /** @description Required, unique in the installation, at most 200 characters. */
             name?: string | null;
             /** @description Required: a host name, DNS name, IPv4 or IPv6 address, without scheme, port or path. */
             address?: string | null;
@@ -7086,16 +7224,13 @@ export interface components {
             useTls?: boolean;
             /** @description False keeps the server registered but not in use. Default true. */
             enabled?: boolean;
+            /** @description Master, DataServer (default) or Standby. An installation has at most one Master. */
+            role?: string | null;
             /**
-             * Format: int32
-             * @description Both ends of the reserved Device id range or neither; 1 .. 32767, From not above To, no overlap with another server of the Company.
+             * Format: int64
+             * @description Required for a Standby (the server it is the copy of: another server that is not itself a standby); must be null for the other roles.
              */
-            deviceIdFrom?: number | null;
-            /**
-             * Format: int32
-             * @description Last Device id of the reserved range (see DeviceIdFrom), or null.
-             */
-            deviceIdTo?: number | null;
+            standbyOfServerId?: number | null;
             /** @description Optional, at most 1000 characters. */
             notes?: string | null;
         };
@@ -7377,14 +7512,39 @@ export interface components {
             /** @description Every known metric (163 per measurement point for the Vibration_Duo firmware), each with its exact unit. */
             metrics?: components["schemas"]["MetricDefinitionDto"][] | null;
         };
-        /** @description One PRECOG server of the caller's Company, as registered by a Company Admin. */
+        /** @description A Company a server serves, with the Device ids of that Company the server may hand out. */
+        ServerCompanyDto: {
+            /**
+             * Format: int32
+             * @description The Company.
+             */
+            companyId?: number;
+            /** @description The Company's name. */
+            companyName?: string | null;
+            /**
+             * Format: int32
+             * @description First Device id of the Company this server may hand out (inclusive), or null for no reserved range.
+             */
+            deviceIdFrom?: number | null;
+            /**
+             * Format: int32
+             * @description Last Device id of the Company this server may hand out (inclusive), or null for no reserved range.
+             */
+            deviceIdTo?: number | null;
+            /**
+             * Format: int32
+             * @description How many Devices of the Company are assigned to this server.
+             */
+            deviceCount?: number;
+        };
+        /** @description One PRECOG server of the installation, as the caller's Company sees it (GET /api/Servers): a server that serves that Company. */
         ServerDto: {
             /**
              * Format: int64
-             * @description Read-only, server-generated identifier of the server (use it in PUT / DELETE /api/Servers/{serverId} and PUT /api/Devices/{deviceId}/Server).
+             * @description Read-only, server-generated identifier of the server (use it in PUT /api/Devices/{deviceId}/Server and the platform administrator's /api/Platform/Servers operations).
              */
             id?: number;
-            /** @description The name of the server, unique within the Company. */
+            /** @description The name of the server, unique in the installation. */
             name?: string | null;
             /** @description Host name, DNS name or IP address (no scheme, port or path). */
             address?: string | null;
@@ -7397,17 +7557,19 @@ export interface components {
             useTls?: boolean;
             /** @description False: the server stays registered but is not used. */
             enabled?: boolean;
+            /** @description What the server is for: Master (the one place where Companies, users, Devices and DevicePrincipals are changed), DataServer or Standby (a copy of another server; only recorded so far). */
+            role?: string | null;
             /**
              * Format: int32
-             * @description First Device id this server may hand out (inclusive), or null for no reserved range.
+             * @description GET /api/Servers: the first Device id of the caller's Company this server may hand out (inclusive), or null for no reserved range. Always null in the platform administrator's list (see Companies there).
              */
             deviceIdFrom?: number | null;
             /**
              * Format: int32
-             * @description Last Device id this server may hand out (inclusive), or null for no reserved range.
+             * @description GET /api/Servers: the last Device id of the caller's Company this server may hand out (inclusive), or null. Always null in the platform administrator's list.
              */
             deviceIdTo?: number | null;
-            /** @description Free notes of the Admin, or null. */
+            /** @description Free notes of the platform administrator, or null. */
             notes?: string | null;
             /**
              * Format: date-time
@@ -7416,18 +7578,18 @@ export interface components {
             createdAt?: string;
             /**
              * Format: int32
-             * @description How many Devices are assigned to this server.
+             * @description How many Devices are assigned to this server (GET /api/Servers: of the caller's Company; the platform administrator's list: of every Company).
              */
             deviceCount?: number;
             /** @description True for the registry entry this process is (the Server__Id setting). */
             isThisServer?: boolean;
-            /** @description True when a replication key (secret) was issued for this server (it can pull the identity from the master). The secret itself is never returned again. */
-            hasReplicationKey?: boolean;
+            /** @description True when a key was issued for this server. The key itself is never returned again. */
+            hasKey?: boolean;
             /**
              * Format: date-time
-             * @description When the replication key was created (UTC), or null.
+             * @description When the key was created (UTC), or null.
              */
-            replicationKeyCreatedAt?: string | null;
+            keyCreatedAt?: string | null;
             /**
              * Format: date-time
              * @description When this server last pulled from the master (UTC), as the master saw it; null when it has not pulled since the master started. Only the master knows it.
@@ -7437,6 +7599,58 @@ export interface components {
             replicationInSync?: boolean | null;
             /** @description The last problem the server reported (it could not reach the master, or could not apply the snapshot), or null. */
             replicationLastError?: string | null;
+        };
+        /** @description A newly created server key. It is shown ONCE: put it in that server's .env as Server__Key. */
+        ServerKeyDto: {
+            /** @description The key. Not stored; creating a new one invalidates this one. */
+            key?: string | null;
+        };
+        /** @description What the connection test of a server found (POST /api/Platform/Servers/{serverId}/Test). */
+        ServerTestResultDto: {
+            /**
+             * Format: int64
+             * @description The server that was tested.
+             */
+            serverId?: number;
+            /**
+             * Format: date-time
+             * @description When the test ran (UTC, this server's clock).
+             */
+            checkedAt?: string;
+            /** @description The address that was called (scheme, host, port), or null when the entry is this process itself (nothing is called then). */
+            url?: string | null;
+            /** @description True when the tested entry is this process itself: it answers for itself without a network call. */
+            isThisServer?: boolean;
+            /** @description True when a PRECOG API answered on that address. */
+            reachable?: boolean;
+            /** @description Why it could not be reached or understood (a short text: timeout, refused connection, certificate, an HTTP status, not a PRECOG API), or null. */
+            error?: string | null;
+            /**
+             * Format: int32
+             * @description How long the answer took, in milliseconds.
+             */
+            elapsedMs?: number;
+            /** @description The version of the API that answered, or null. */
+            version?: string | null;
+            /**
+             * Format: int64
+             * @description Which registry entry the answering server says it is (its Server__Id), or null when it has none.
+             */
+            reportedServerId?: number | null;
+            /** @description True when the answering server says it is this registry entry; false when it names another (or none); null when it did not answer. */
+            serverIdMatches?: boolean | null;
+            /** @description The role the answering server runs with (its Server__Role: Master or Replica), or null. */
+            reportedRole?: string | null;
+            /**
+             * @description Whether the answering server holds the key issued for this entry: Matches, DoesNotMatch, NotSetOnServer (its .env has no key), NoKeyIssued (no key was created for this
+             *     entry) or Unknown (it did not answer). The key itself never travels: the server proves it with a keyed hash of a random challenge.
+             */
+            keyState?: string | null;
+            /**
+             * Format: double
+             * @description The answering server's clock minus this server's clock, in seconds (the network delay is inside it), or null.
+             */
+            clockDifferenceSeconds?: number | null;
         };
         /** @description Enables or disables a Company. */
         SetCompanyEnabledRequest: {
@@ -8685,7 +8899,14 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Unauthorized */
+            /** @description Malformed request: no body, or an empty Secret. Decided from the request alone, the same for an existing and a non-existing PrincipalId. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Login unsuccessful: one answer whether the PrincipalId or the Secret was wrong, or the principal, its credential, its Device or its Company is disabled, revoked or expired. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -8713,49 +8934,49 @@ export interface operations {
                  *       {
                  *         "sensorId": 3,
                  *         "period": 1,
-                 *         "measured": "2026-11-30T17:16:39.0274356Z",
+                 *         "measured": "2026-12-01T08:55:28.5057018Z",
                  *         "actual": 1
                  *       },
                  *       {
                  *         "sensorId": 3,
                  *         "period": 2,
-                 *         "measured": "2026-12-01T17:16:39.0274761Z",
+                 *         "measured": "2026-12-02T08:55:28.5057474Z",
                  *         "actual": 2
                  *       },
                  *       {
                  *         "sensorId": 3,
                  *         "period": 3,
-                 *         "measured": "2026-12-02T17:16:39.0274765Z",
+                 *         "measured": "2026-12-03T08:55:28.5057476Z",
                  *         "actual": 3
                  *       },
                  *       {
                  *         "sensorId": 3,
                  *         "period": 4,
-                 *         "measured": "2026-12-03T17:16:39.0274767Z",
+                 *         "measured": "2026-12-04T08:55:28.5057478Z",
                  *         "actual": 2
                  *       },
                  *       {
                  *         "sensorId": 3,
                  *         "period": 5,
-                 *         "measured": "2026-12-04T17:16:39.0274769Z",
+                 *         "measured": "2026-12-05T08:55:28.505748Z",
                  *         "actual": 1
                  *       },
                  *       {
                  *         "sensorId": 3,
                  *         "period": 6,
-                 *         "measured": "2026-12-05T17:16:39.0274785Z",
+                 *         "measured": "2026-12-06T08:55:28.5057491Z",
                  *         "actual": 10
                  *       },
                  *       {
                  *         "sensorId": 4,
                  *         "period": 1,
-                 *         "measured": "2026-11-30T17:16:39.0274788Z",
+                 *         "measured": "2026-12-01T08:55:28.5057492Z",
                  *         "actual": 55.4
                  *       },
                  *       {
                  *         "sensorId": 4,
                  *         "period": 2,
-                 *         "measured": "2026-12-01T17:16:39.0274791Z",
+                 *         "measured": "2026-12-02T08:55:28.5057494Z",
                  *         "actual": 56.1
                  *       }
                  *     ]
@@ -8766,49 +8987,49 @@ export interface operations {
                  *       {
                  *         "sensorId": 3,
                  *         "period": 1,
-                 *         "measured": "2026-11-30T17:16:39.0274356Z",
+                 *         "measured": "2026-12-01T08:55:28.5057018Z",
                  *         "actual": 1
                  *       },
                  *       {
                  *         "sensorId": 3,
                  *         "period": 2,
-                 *         "measured": "2026-12-01T17:16:39.0274761Z",
+                 *         "measured": "2026-12-02T08:55:28.5057474Z",
                  *         "actual": 2
                  *       },
                  *       {
                  *         "sensorId": 3,
                  *         "period": 3,
-                 *         "measured": "2026-12-02T17:16:39.0274765Z",
+                 *         "measured": "2026-12-03T08:55:28.5057476Z",
                  *         "actual": 3
                  *       },
                  *       {
                  *         "sensorId": 3,
                  *         "period": 4,
-                 *         "measured": "2026-12-03T17:16:39.0274767Z",
+                 *         "measured": "2026-12-04T08:55:28.5057478Z",
                  *         "actual": 2
                  *       },
                  *       {
                  *         "sensorId": 3,
                  *         "period": 5,
-                 *         "measured": "2026-12-04T17:16:39.0274769Z",
+                 *         "measured": "2026-12-05T08:55:28.505748Z",
                  *         "actual": 1
                  *       },
                  *       {
                  *         "sensorId": 3,
                  *         "period": 6,
-                 *         "measured": "2026-12-05T17:16:39.0274785Z",
+                 *         "measured": "2026-12-06T08:55:28.5057491Z",
                  *         "actual": 10
                  *       },
                  *       {
                  *         "sensorId": 4,
                  *         "period": 1,
-                 *         "measured": "2026-11-30T17:16:39.0274788Z",
+                 *         "measured": "2026-12-01T08:55:28.5057492Z",
                  *         "actual": 55.4
                  *       },
                  *       {
                  *         "sensorId": 4,
                  *         "period": 2,
-                 *         "measured": "2026-12-01T17:16:39.0274791Z",
+                 *         "measured": "2026-12-02T08:55:28.5057494Z",
                  *         "actual": 56.1
                  *       }
                  *     ]
@@ -8819,49 +9040,49 @@ export interface operations {
                  *       {
                  *         "sensorId": 3,
                  *         "period": 1,
-                 *         "measured": "2026-11-30T17:16:39.0274356Z",
+                 *         "measured": "2026-12-01T08:55:28.5057018Z",
                  *         "actual": 1
                  *       },
                  *       {
                  *         "sensorId": 3,
                  *         "period": 2,
-                 *         "measured": "2026-12-01T17:16:39.0274761Z",
+                 *         "measured": "2026-12-02T08:55:28.5057474Z",
                  *         "actual": 2
                  *       },
                  *       {
                  *         "sensorId": 3,
                  *         "period": 3,
-                 *         "measured": "2026-12-02T17:16:39.0274765Z",
+                 *         "measured": "2026-12-03T08:55:28.5057476Z",
                  *         "actual": 3
                  *       },
                  *       {
                  *         "sensorId": 3,
                  *         "period": 4,
-                 *         "measured": "2026-12-03T17:16:39.0274767Z",
+                 *         "measured": "2026-12-04T08:55:28.5057478Z",
                  *         "actual": 2
                  *       },
                  *       {
                  *         "sensorId": 3,
                  *         "period": 5,
-                 *         "measured": "2026-12-04T17:16:39.0274769Z",
+                 *         "measured": "2026-12-05T08:55:28.505748Z",
                  *         "actual": 1
                  *       },
                  *       {
                  *         "sensorId": 3,
                  *         "period": 6,
-                 *         "measured": "2026-12-05T17:16:39.0274785Z",
+                 *         "measured": "2026-12-06T08:55:28.5057491Z",
                  *         "actual": 10
                  *       },
                  *       {
                  *         "sensorId": 4,
                  *         "period": 1,
-                 *         "measured": "2026-11-30T17:16:39.0274788Z",
+                 *         "measured": "2026-12-01T08:55:28.5057492Z",
                  *         "actual": 55.4
                  *       },
                  *       {
                  *         "sensorId": 4,
                  *         "period": 2,
-                 *         "measured": "2026-12-01T17:16:39.0274791Z",
+                 *         "measured": "2026-12-02T08:55:28.5057494Z",
                  *         "actual": 56.1
                  *       }
                  *     ]
@@ -9215,22 +9436,22 @@ export interface operations {
                  *         "curveData": [
                  *           {
                  *             "period": 1,
-                 *             "measured": "2026-12-06T14:16:39.0759949Z",
+                 *             "measured": "2026-12-07T05:55:28.560202Z",
                  *             "actual": 200
                  *           },
                  *           {
                  *             "period": 2,
-                 *             "measured": "2026-12-06T14:46:39.0762569Z",
+                 *             "measured": "2026-12-07T06:25:28.5602419Z",
                  *             "actual": 370
                  *           },
                  *           {
                  *             "period": 3,
-                 *             "measured": "2026-12-06T15:16:39.076258Z",
+                 *             "measured": "2026-12-07T06:55:28.5602421Z",
                  *             "actual": 810
                  *           },
                  *           {
                  *             "period": 4,
-                 *             "measured": "2026-12-06T15:46:39.0762581Z",
+                 *             "measured": "2026-12-07T07:25:28.5602423Z",
                  *             "actual": 680
                  *           }
                  *         ]
@@ -9241,22 +9462,22 @@ export interface operations {
                  *         "curveData": [
                  *           {
                  *             "period": 1,
-                 *             "measured": "2026-12-06T16:16:39.0763099Z",
+                 *             "measured": "2026-12-07T07:55:28.5602655Z",
                  *             "actual": 220
                  *           },
                  *           {
                  *             "period": 2,
-                 *             "measured": "2026-12-06T16:31:39.0763102Z",
+                 *             "measured": "2026-12-07T08:10:28.5602658Z",
                  *             "actual": 500
                  *           },
                  *           {
                  *             "period": 3,
-                 *             "measured": "2026-12-06T16:46:39.0763196Z",
+                 *             "measured": "2026-12-07T08:25:28.5602672Z",
                  *             "actual": 970
                  *           },
                  *           {
                  *             "period": 4,
-                 *             "measured": "2026-12-06T17:01:39.0763198Z",
+                 *             "measured": "2026-12-07T08:40:28.5602674Z",
                  *             "actual": 610
                  *           }
                  *         ]
@@ -9267,12 +9488,12 @@ export interface operations {
                  *         "curveData": [
                  *           {
                  *             "period": 1,
-                 *             "measured": "2026-12-06T14:16:39.0763201Z",
+                 *             "measured": "2026-12-07T05:55:28.5602677Z",
                  *             "actual": 12.5
                  *           },
                  *           {
                  *             "period": 2,
-                 *             "measured": "2026-12-06T14:46:39.0763203Z",
+                 *             "measured": "2026-12-07T06:25:28.5602679Z",
                  *             "actual": 13.1
                  *           }
                  *         ]
@@ -9288,22 +9509,22 @@ export interface operations {
                  *         "curveData": [
                  *           {
                  *             "period": 1,
-                 *             "measured": "2026-12-06T14:16:39.0759949Z",
+                 *             "measured": "2026-12-07T05:55:28.560202Z",
                  *             "actual": 200
                  *           },
                  *           {
                  *             "period": 2,
-                 *             "measured": "2026-12-06T14:46:39.0762569Z",
+                 *             "measured": "2026-12-07T06:25:28.5602419Z",
                  *             "actual": 370
                  *           },
                  *           {
                  *             "period": 3,
-                 *             "measured": "2026-12-06T15:16:39.076258Z",
+                 *             "measured": "2026-12-07T06:55:28.5602421Z",
                  *             "actual": 810
                  *           },
                  *           {
                  *             "period": 4,
-                 *             "measured": "2026-12-06T15:46:39.0762581Z",
+                 *             "measured": "2026-12-07T07:25:28.5602423Z",
                  *             "actual": 680
                  *           }
                  *         ]
@@ -9314,22 +9535,22 @@ export interface operations {
                  *         "curveData": [
                  *           {
                  *             "period": 1,
-                 *             "measured": "2026-12-06T16:16:39.0763099Z",
+                 *             "measured": "2026-12-07T07:55:28.5602655Z",
                  *             "actual": 220
                  *           },
                  *           {
                  *             "period": 2,
-                 *             "measured": "2026-12-06T16:31:39.0763102Z",
+                 *             "measured": "2026-12-07T08:10:28.5602658Z",
                  *             "actual": 500
                  *           },
                  *           {
                  *             "period": 3,
-                 *             "measured": "2026-12-06T16:46:39.0763196Z",
+                 *             "measured": "2026-12-07T08:25:28.5602672Z",
                  *             "actual": 970
                  *           },
                  *           {
                  *             "period": 4,
-                 *             "measured": "2026-12-06T17:01:39.0763198Z",
+                 *             "measured": "2026-12-07T08:40:28.5602674Z",
                  *             "actual": 610
                  *           }
                  *         ]
@@ -9340,12 +9561,12 @@ export interface operations {
                  *         "curveData": [
                  *           {
                  *             "period": 1,
-                 *             "measured": "2026-12-06T14:16:39.0763201Z",
+                 *             "measured": "2026-12-07T05:55:28.5602677Z",
                  *             "actual": 12.5
                  *           },
                  *           {
                  *             "period": 2,
-                 *             "measured": "2026-12-06T14:46:39.0763203Z",
+                 *             "measured": "2026-12-07T06:25:28.5602679Z",
                  *             "actual": 13.1
                  *           }
                  *         ]
@@ -9361,22 +9582,22 @@ export interface operations {
                  *         "curveData": [
                  *           {
                  *             "period": 1,
-                 *             "measured": "2026-12-06T14:16:39.0759949Z",
+                 *             "measured": "2026-12-07T05:55:28.560202Z",
                  *             "actual": 200
                  *           },
                  *           {
                  *             "period": 2,
-                 *             "measured": "2026-12-06T14:46:39.0762569Z",
+                 *             "measured": "2026-12-07T06:25:28.5602419Z",
                  *             "actual": 370
                  *           },
                  *           {
                  *             "period": 3,
-                 *             "measured": "2026-12-06T15:16:39.076258Z",
+                 *             "measured": "2026-12-07T06:55:28.5602421Z",
                  *             "actual": 810
                  *           },
                  *           {
                  *             "period": 4,
-                 *             "measured": "2026-12-06T15:46:39.0762581Z",
+                 *             "measured": "2026-12-07T07:25:28.5602423Z",
                  *             "actual": 680
                  *           }
                  *         ]
@@ -9387,22 +9608,22 @@ export interface operations {
                  *         "curveData": [
                  *           {
                  *             "period": 1,
-                 *             "measured": "2026-12-06T16:16:39.0763099Z",
+                 *             "measured": "2026-12-07T07:55:28.5602655Z",
                  *             "actual": 220
                  *           },
                  *           {
                  *             "period": 2,
-                 *             "measured": "2026-12-06T16:31:39.0763102Z",
+                 *             "measured": "2026-12-07T08:10:28.5602658Z",
                  *             "actual": 500
                  *           },
                  *           {
                  *             "period": 3,
-                 *             "measured": "2026-12-06T16:46:39.0763196Z",
+                 *             "measured": "2026-12-07T08:25:28.5602672Z",
                  *             "actual": 970
                  *           },
                  *           {
                  *             "period": 4,
-                 *             "measured": "2026-12-06T17:01:39.0763198Z",
+                 *             "measured": "2026-12-07T08:40:28.5602674Z",
                  *             "actual": 610
                  *           }
                  *         ]
@@ -9413,12 +9634,12 @@ export interface operations {
                  *         "curveData": [
                  *           {
                  *             "period": 1,
-                 *             "measured": "2026-12-06T14:16:39.0763201Z",
+                 *             "measured": "2026-12-07T05:55:28.5602677Z",
                  *             "actual": 12.5
                  *           },
                  *           {
                  *             "period": 2,
-                 *             "measured": "2026-12-06T14:46:39.0763203Z",
+                 *             "measured": "2026-12-07T06:25:28.5602679Z",
                  *             "actual": 13.1
                  *           }
                  *         ]
@@ -11112,49 +11333,49 @@ export interface operations {
                  *       {
                  *         "sensorId": 1,
                  *         "period": 1,
-                 *         "measured": "2026-11-30T17:16:39.1618145Z",
+                 *         "measured": "2026-12-01T08:55:28.6672382Z",
                  *         "actual": 1
                  *       },
                  *       {
                  *         "sensorId": 1,
                  *         "period": 2,
-                 *         "measured": "2026-12-01T17:16:39.1618371Z",
+                 *         "measured": "2026-12-02T08:55:28.6672667Z",
                  *         "actual": 2
                  *       },
                  *       {
                  *         "sensorId": 1,
                  *         "period": 3,
-                 *         "measured": "2026-12-02T17:16:39.1618375Z",
+                 *         "measured": "2026-12-03T08:55:28.6672669Z",
                  *         "actual": 3
                  *       },
                  *       {
                  *         "sensorId": 1,
                  *         "period": 4,
-                 *         "measured": "2026-12-03T17:16:39.1618378Z",
+                 *         "measured": "2026-12-04T08:55:28.667267Z",
                  *         "actual": 2
                  *       },
                  *       {
                  *         "sensorId": 1,
                  *         "period": 5,
-                 *         "measured": "2026-12-04T17:16:39.161838Z",
+                 *         "measured": "2026-12-05T08:55:28.6672672Z",
                  *         "actual": 1
                  *       },
                  *       {
                  *         "sensorId": 1,
                  *         "period": 6,
-                 *         "measured": "2026-12-05T17:16:39.1618392Z",
+                 *         "measured": "2026-12-06T08:55:28.66727Z",
                  *         "actual": 10
                  *       },
                  *       {
                  *         "sensorId": 2,
                  *         "period": 1,
-                 *         "measured": "2026-11-30T17:16:39.1618395Z",
+                 *         "measured": "2026-12-01T08:55:28.6672702Z",
                  *         "actual": 55.4
                  *       },
                  *       {
                  *         "sensorId": 2,
                  *         "period": 2,
-                 *         "measured": "2026-12-01T17:16:39.1618397Z",
+                 *         "measured": "2026-12-02T08:55:28.6672703Z",
                  *         "actual": 56.1
                  *       }
                  *     ]
@@ -11165,49 +11386,49 @@ export interface operations {
                  *       {
                  *         "sensorId": 1,
                  *         "period": 1,
-                 *         "measured": "2026-11-30T17:16:39.1618145Z",
+                 *         "measured": "2026-12-01T08:55:28.6672382Z",
                  *         "actual": 1
                  *       },
                  *       {
                  *         "sensorId": 1,
                  *         "period": 2,
-                 *         "measured": "2026-12-01T17:16:39.1618371Z",
+                 *         "measured": "2026-12-02T08:55:28.6672667Z",
                  *         "actual": 2
                  *       },
                  *       {
                  *         "sensorId": 1,
                  *         "period": 3,
-                 *         "measured": "2026-12-02T17:16:39.1618375Z",
+                 *         "measured": "2026-12-03T08:55:28.6672669Z",
                  *         "actual": 3
                  *       },
                  *       {
                  *         "sensorId": 1,
                  *         "period": 4,
-                 *         "measured": "2026-12-03T17:16:39.1618378Z",
+                 *         "measured": "2026-12-04T08:55:28.667267Z",
                  *         "actual": 2
                  *       },
                  *       {
                  *         "sensorId": 1,
                  *         "period": 5,
-                 *         "measured": "2026-12-04T17:16:39.161838Z",
+                 *         "measured": "2026-12-05T08:55:28.6672672Z",
                  *         "actual": 1
                  *       },
                  *       {
                  *         "sensorId": 1,
                  *         "period": 6,
-                 *         "measured": "2026-12-05T17:16:39.1618392Z",
+                 *         "measured": "2026-12-06T08:55:28.66727Z",
                  *         "actual": 10
                  *       },
                  *       {
                  *         "sensorId": 2,
                  *         "period": 1,
-                 *         "measured": "2026-11-30T17:16:39.1618395Z",
+                 *         "measured": "2026-12-01T08:55:28.6672702Z",
                  *         "actual": 55.4
                  *       },
                  *       {
                  *         "sensorId": 2,
                  *         "period": 2,
-                 *         "measured": "2026-12-01T17:16:39.1618397Z",
+                 *         "measured": "2026-12-02T08:55:28.6672703Z",
                  *         "actual": 56.1
                  *       }
                  *     ]
@@ -11218,49 +11439,49 @@ export interface operations {
                  *       {
                  *         "sensorId": 1,
                  *         "period": 1,
-                 *         "measured": "2026-11-30T17:16:39.1618145Z",
+                 *         "measured": "2026-12-01T08:55:28.6672382Z",
                  *         "actual": 1
                  *       },
                  *       {
                  *         "sensorId": 1,
                  *         "period": 2,
-                 *         "measured": "2026-12-01T17:16:39.1618371Z",
+                 *         "measured": "2026-12-02T08:55:28.6672667Z",
                  *         "actual": 2
                  *       },
                  *       {
                  *         "sensorId": 1,
                  *         "period": 3,
-                 *         "measured": "2026-12-02T17:16:39.1618375Z",
+                 *         "measured": "2026-12-03T08:55:28.6672669Z",
                  *         "actual": 3
                  *       },
                  *       {
                  *         "sensorId": 1,
                  *         "period": 4,
-                 *         "measured": "2026-12-03T17:16:39.1618378Z",
+                 *         "measured": "2026-12-04T08:55:28.667267Z",
                  *         "actual": 2
                  *       },
                  *       {
                  *         "sensorId": 1,
                  *         "period": 5,
-                 *         "measured": "2026-12-04T17:16:39.161838Z",
+                 *         "measured": "2026-12-05T08:55:28.6672672Z",
                  *         "actual": 1
                  *       },
                  *       {
                  *         "sensorId": 1,
                  *         "period": 6,
-                 *         "measured": "2026-12-05T17:16:39.1618392Z",
+                 *         "measured": "2026-12-06T08:55:28.66727Z",
                  *         "actual": 10
                  *       },
                  *       {
                  *         "sensorId": 2,
                  *         "period": 1,
-                 *         "measured": "2026-11-30T17:16:39.1618395Z",
+                 *         "measured": "2026-12-01T08:55:28.6672702Z",
                  *         "actual": 55.4
                  *       },
                  *       {
                  *         "sensorId": 2,
                  *         "period": 2,
-                 *         "measured": "2026-12-01T17:16:39.1618397Z",
+                 *         "measured": "2026-12-02T08:55:28.6672703Z",
                  *         "actual": 56.1
                  *       }
                  *     ]
@@ -13477,6 +13698,13 @@ export interface operations {
                     "text/json": components["schemas"]["IssueDto"];
                 };
             };
+            /** @description Confirmed was sent for a non-canonical group member: review its canonical Issue instead. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Unauthorized */
             401: {
                 headers: {
@@ -13677,7 +13905,7 @@ export interface operations {
                     "text/json": components["schemas"]["IssueDto"];
                 };
             };
-            /** @description The category does not exist, is retired, or belongs to another Company. */
+            /** @description The category does not exist, is retired, or belongs to another Company; or the Issue is a non-canonical group member. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -14068,7 +14296,7 @@ export interface operations {
                     "text/json": components["schemas"]["IssueCategoryDto"];
                 };
             };
-            /** @description Empty name after normalization. */
+            /** @description Empty name after normalization, a name longer than 120 or a description longer than 500 characters. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -14129,7 +14357,7 @@ export interface operations {
                     "text/json": components["schemas"]["IssueCategoryDto"];
                 };
             };
-            /** @description Bad Request */
+            /** @description Empty name after normalization, a name longer than 120 or a description longer than 500 characters. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -14418,7 +14646,7 @@ export interface operations {
                     "text/json": components["schemas"]["IssueCategorySuggestionDto"];
                 };
             };
-            /** @description Bad Request */
+            /** @description Accept with both or neither of ExistingCategoryId / CreateFromSuggestion; the chosen category does not exist in the Company or is retired; or the Issue has become a non-canonical group member (accepting only - it can still be rejected). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -14439,14 +14667,14 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Not Found */
+            /** @description The Issue has no undecided suggestion: none was requested, the last one failed, or it was already accepted or rejected. */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            /** @description The suggestion was already decided, or has not produced a validated result yet. */
+            /** @description CreateFromSuggestion while the suggestion has not produced a validated result yet. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -16123,14 +16351,21 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Not Found */
+            /** @description The caller is a DevicePrincipal: only a human submits a summary job. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such Issue in the caller's Company, or the caller has no access to its Device. */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            /** @description Queue is full; retry later. */
+            /** @description Queue is full; retry later. The job is stored as Failed. */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -16250,22 +16485,22 @@ export interface operations {
                  *         "curveData": [
                  *           {
                  *             "period": 1,
-                 *             "measured": "2026-12-06T14:16:39.3191065Z",
+                 *             "measured": "2026-12-07T05:55:28.8772329Z",
                  *             "actual": 200
                  *           },
                  *           {
                  *             "period": 2,
-                 *             "measured": "2026-12-06T14:46:39.3191419Z",
+                 *             "measured": "2026-12-07T06:25:28.8772669Z",
                  *             "actual": 370
                  *           },
                  *           {
                  *             "period": 3,
-                 *             "measured": "2026-12-06T15:16:39.3191421Z",
+                 *             "measured": "2026-12-07T06:55:28.8772671Z",
                  *             "actual": 810
                  *           },
                  *           {
                  *             "period": 4,
-                 *             "measured": "2026-12-06T15:46:39.3191422Z",
+                 *             "measured": "2026-12-07T07:25:28.8772672Z",
                  *             "actual": 680
                  *           }
                  *         ]
@@ -16276,22 +16511,22 @@ export interface operations {
                  *         "curveData": [
                  *           {
                  *             "period": 1,
-                 *             "measured": "2026-12-06T16:16:39.3191802Z",
+                 *             "measured": "2026-12-07T07:55:28.8772898Z",
                  *             "actual": 220
                  *           },
                  *           {
                  *             "period": 2,
-                 *             "measured": "2026-12-06T16:31:39.3191807Z",
+                 *             "measured": "2026-12-07T08:10:28.8772901Z",
                  *             "actual": 500
                  *           },
                  *           {
                  *             "period": 3,
-                 *             "measured": "2026-12-06T16:46:39.319181Z",
+                 *             "measured": "2026-12-07T08:25:28.8772904Z",
                  *             "actual": 970
                  *           },
                  *           {
                  *             "period": 4,
-                 *             "measured": "2026-12-06T17:01:39.3191811Z",
+                 *             "measured": "2026-12-07T08:40:28.8772905Z",
                  *             "actual": 610
                  *           }
                  *         ]
@@ -16302,12 +16537,12 @@ export interface operations {
                  *         "curveData": [
                  *           {
                  *             "period": 1,
-                 *             "measured": "2026-12-06T14:16:39.3191814Z",
+                 *             "measured": "2026-12-07T05:55:28.8772908Z",
                  *             "actual": 12.5
                  *           },
                  *           {
                  *             "period": 2,
-                 *             "measured": "2026-12-06T14:46:39.3191816Z",
+                 *             "measured": "2026-12-07T06:25:28.8772909Z",
                  *             "actual": 13.1
                  *           }
                  *         ]
@@ -16323,22 +16558,22 @@ export interface operations {
                  *         "curveData": [
                  *           {
                  *             "period": 1,
-                 *             "measured": "2026-12-06T14:16:39.3191065Z",
+                 *             "measured": "2026-12-07T05:55:28.8772329Z",
                  *             "actual": 200
                  *           },
                  *           {
                  *             "period": 2,
-                 *             "measured": "2026-12-06T14:46:39.3191419Z",
+                 *             "measured": "2026-12-07T06:25:28.8772669Z",
                  *             "actual": 370
                  *           },
                  *           {
                  *             "period": 3,
-                 *             "measured": "2026-12-06T15:16:39.3191421Z",
+                 *             "measured": "2026-12-07T06:55:28.8772671Z",
                  *             "actual": 810
                  *           },
                  *           {
                  *             "period": 4,
-                 *             "measured": "2026-12-06T15:46:39.3191422Z",
+                 *             "measured": "2026-12-07T07:25:28.8772672Z",
                  *             "actual": 680
                  *           }
                  *         ]
@@ -16349,22 +16584,22 @@ export interface operations {
                  *         "curveData": [
                  *           {
                  *             "period": 1,
-                 *             "measured": "2026-12-06T16:16:39.3191802Z",
+                 *             "measured": "2026-12-07T07:55:28.8772898Z",
                  *             "actual": 220
                  *           },
                  *           {
                  *             "period": 2,
-                 *             "measured": "2026-12-06T16:31:39.3191807Z",
+                 *             "measured": "2026-12-07T08:10:28.8772901Z",
                  *             "actual": 500
                  *           },
                  *           {
                  *             "period": 3,
-                 *             "measured": "2026-12-06T16:46:39.319181Z",
+                 *             "measured": "2026-12-07T08:25:28.8772904Z",
                  *             "actual": 970
                  *           },
                  *           {
                  *             "period": 4,
-                 *             "measured": "2026-12-06T17:01:39.3191811Z",
+                 *             "measured": "2026-12-07T08:40:28.8772905Z",
                  *             "actual": 610
                  *           }
                  *         ]
@@ -16375,12 +16610,12 @@ export interface operations {
                  *         "curveData": [
                  *           {
                  *             "period": 1,
-                 *             "measured": "2026-12-06T14:16:39.3191814Z",
+                 *             "measured": "2026-12-07T05:55:28.8772908Z",
                  *             "actual": 12.5
                  *           },
                  *           {
                  *             "period": 2,
-                 *             "measured": "2026-12-06T14:46:39.3191816Z",
+                 *             "measured": "2026-12-07T06:25:28.8772909Z",
                  *             "actual": 13.1
                  *           }
                  *         ]
@@ -16396,22 +16631,22 @@ export interface operations {
                  *         "curveData": [
                  *           {
                  *             "period": 1,
-                 *             "measured": "2026-12-06T14:16:39.3191065Z",
+                 *             "measured": "2026-12-07T05:55:28.8772329Z",
                  *             "actual": 200
                  *           },
                  *           {
                  *             "period": 2,
-                 *             "measured": "2026-12-06T14:46:39.3191419Z",
+                 *             "measured": "2026-12-07T06:25:28.8772669Z",
                  *             "actual": 370
                  *           },
                  *           {
                  *             "period": 3,
-                 *             "measured": "2026-12-06T15:16:39.3191421Z",
+                 *             "measured": "2026-12-07T06:55:28.8772671Z",
                  *             "actual": 810
                  *           },
                  *           {
                  *             "period": 4,
-                 *             "measured": "2026-12-06T15:46:39.3191422Z",
+                 *             "measured": "2026-12-07T07:25:28.8772672Z",
                  *             "actual": 680
                  *           }
                  *         ]
@@ -16422,22 +16657,22 @@ export interface operations {
                  *         "curveData": [
                  *           {
                  *             "period": 1,
-                 *             "measured": "2026-12-06T16:16:39.3191802Z",
+                 *             "measured": "2026-12-07T07:55:28.8772898Z",
                  *             "actual": 220
                  *           },
                  *           {
                  *             "period": 2,
-                 *             "measured": "2026-12-06T16:31:39.3191807Z",
+                 *             "measured": "2026-12-07T08:10:28.8772901Z",
                  *             "actual": 500
                  *           },
                  *           {
                  *             "period": 3,
-                 *             "measured": "2026-12-06T16:46:39.319181Z",
+                 *             "measured": "2026-12-07T08:25:28.8772904Z",
                  *             "actual": 970
                  *           },
                  *           {
                  *             "period": 4,
-                 *             "measured": "2026-12-06T17:01:39.3191811Z",
+                 *             "measured": "2026-12-07T08:40:28.8772905Z",
                  *             "actual": 610
                  *           }
                  *         ]
@@ -16448,12 +16683,12 @@ export interface operations {
                  *         "curveData": [
                  *           {
                  *             "period": 1,
-                 *             "measured": "2026-12-06T14:16:39.3191814Z",
+                 *             "measured": "2026-12-07T05:55:28.8772908Z",
                  *             "actual": 12.5
                  *           },
                  *           {
                  *             "period": 2,
-                 *             "measured": "2026-12-06T14:46:39.3191816Z",
+                 *             "measured": "2026-12-07T06:25:28.8772909Z",
                  *             "actual": 13.1
                  *           }
                  *         ]
@@ -17191,16 +17426,14 @@ export interface operations {
             };
         };
     };
-    Platform_GetCompanyServers: {
+    Platform_GetServers: {
         parameters: {
             query?: never;
             header: {
                 /** @description Provide HMAC Key generated with Authentication / Request_HMAC_Key and valid for 15 minutes. */
                 HMAC_Key: string;
             };
-            path: {
-                companyId: number;
-            };
+            path?: never;
             cookie?: never;
         };
         requestBody?: never;
@@ -17211,9 +17444,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/plain": components["schemas"]["ServerDto"][];
-                    "application/json": components["schemas"]["ServerDto"][];
-                    "text/json": components["schemas"]["ServerDto"][];
+                    "text/plain": components["schemas"]["PlatformServerDto"][];
+                    "application/json": components["schemas"]["PlatformServerDto"][];
+                    "text/json": components["schemas"]["PlatformServerDto"][];
                 };
             };
             /** @description The caller is not the platform administrator. */
@@ -17223,25 +17456,16 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description No such Company. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
         };
     };
-    Platform_CreateCompanyServer: {
+    Platform_CreateServer: {
         parameters: {
             query?: never;
             header: {
                 /** @description Provide HMAC Key generated with Authentication / Request_HMAC_Key and valid for 15 minutes. */
                 HMAC_Key: string;
             };
-            path: {
-                companyId: number;
-            };
+            path?: never;
             cookie?: never;
         };
         requestBody?: {
@@ -17258,9 +17482,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/plain": components["schemas"]["ServerDto"];
-                    "application/json": components["schemas"]["ServerDto"];
-                    "text/json": components["schemas"]["ServerDto"];
+                    "text/plain": components["schemas"]["PlatformServerDto"];
+                    "application/json": components["schemas"]["PlatformServerDto"];
+                    "text/json": components["schemas"]["PlatformServerDto"];
                 };
             };
             /** @description Bad Request */
@@ -17277,14 +17501,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description No such Company. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description The name is taken, or the Device id range overlaps another server of the Company. */
+            /** @description The name is taken, or the installation already has a master. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -17293,7 +17510,7 @@ export interface operations {
             };
         };
     };
-    Platform_UpdateCompanyServer: {
+    Platform_UpdateServer: {
         parameters: {
             query?: never;
             header: {
@@ -17301,7 +17518,6 @@ export interface operations {
                 HMAC_Key: string;
             };
             path: {
-                companyId: number;
                 serverId: number;
             };
             cookie?: never;
@@ -17320,9 +17536,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/plain": components["schemas"]["ServerDto"];
-                    "application/json": components["schemas"]["ServerDto"];
-                    "text/json": components["schemas"]["ServerDto"];
+                    "text/plain": components["schemas"]["PlatformServerDto"];
+                    "application/json": components["schemas"]["PlatformServerDto"];
+                    "text/json": components["schemas"]["PlatformServerDto"];
                 };
             };
             /** @description Bad Request */
@@ -17339,7 +17555,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description No such Company, or no such server in it. */
+            /** @description No such server. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -17355,7 +17571,7 @@ export interface operations {
             };
         };
     };
-    Platform_DeleteCompanyServer: {
+    Platform_DeleteServer: {
         parameters: {
             query?: never;
             header: {
@@ -17363,7 +17579,6 @@ export interface operations {
                 HMAC_Key: string;
             };
             path: {
-                companyId: number;
                 serverId: number;
             };
             cookie?: never;
@@ -17384,7 +17599,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Devices are still assigned to this server. */
+            /** @description Devices are still assigned to this server, or it has a standby. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -17393,7 +17608,7 @@ export interface operations {
             };
         };
     };
-    Platform_CreateReplicationSecret: {
+    Platform_SaveServerCompany: {
         parameters: {
             query?: never;
             header: {
@@ -17401,23 +17616,36 @@ export interface operations {
                 HMAC_Key: string;
             };
             path: {
-                companyId: number;
                 serverId: number;
+                companyId: number;
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SaveServerCompanyRequest"];
+                "text/json": components["schemas"]["SaveServerCompanyRequest"];
+                "application/*+json": components["schemas"]["SaveServerCompanyRequest"];
+            };
+        };
         responses: {
-            /** @description The secret, shown once. */
+            /** @description The server with its Companies. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/plain": components["schemas"]["ReplicationSecretDto"];
-                    "application/json": components["schemas"]["ReplicationSecretDto"];
-                    "text/json": components["schemas"]["ReplicationSecretDto"];
+                    "text/plain": components["schemas"]["PlatformServerDto"];
+                    "application/json": components["schemas"]["PlatformServerDto"];
+                    "text/json": components["schemas"]["PlatformServerDto"];
                 };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description The caller is not the platform administrator. */
             403: {
@@ -17426,14 +17654,14 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description No such Company, or no such server in it. */
+            /** @description No such server, or no such Company. */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            /** @description The server is the master itself. */
+            /** @description Conflict */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -17442,7 +17670,7 @@ export interface operations {
             };
         };
     };
-    Platform_RevokeReplicationSecret: {
+    Platform_RemoveServerCompany: {
         parameters: {
             query?: never;
             header: {
@@ -17450,7 +17678,85 @@ export interface operations {
                 HMAC_Key: string;
             };
             path: {
+                serverId: number;
                 companyId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The caller is not the platform administrator. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Devices of the Company are still assigned to this server. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Platform_CreateServerKey: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Provide HMAC Key generated with Authentication / Request_HMAC_Key and valid for 15 minutes. */
+                HMAC_Key: string;
+            };
+            path: {
+                serverId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The key, shown once. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["ServerKeyDto"];
+                    "application/json": components["schemas"]["ServerKeyDto"];
+                    "text/json": components["schemas"]["ServerKeyDto"];
+                };
+            };
+            /** @description The caller is not the platform administrator. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such server. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Platform_RevokeServerKey: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Provide HMAC Key generated with Authentication / Request_HMAC_Key and valid for 15 minutes. */
+                HMAC_Key: string;
+            };
+            path: {
                 serverId: number;
             };
             cookie?: never;
@@ -17471,7 +17777,48 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description No such server in the Company. */
+            /** @description No such server. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Platform_TestServer: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Provide HMAC Key generated with Authentication / Request_HMAC_Key and valid for 15 minutes. */
+                HMAC_Key: string;
+            };
+            path: {
+                serverId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What the test found. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["ServerTestResultDto"];
+                    "application/json": components["schemas"]["ServerTestResultDto"];
+                    "text/json": components["schemas"]["ServerTestResultDto"];
+                };
+            };
+            /** @description The caller is not the platform administrator. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such server. */
             404: {
                 headers: {
                     [name: string]: unknown;

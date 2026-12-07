@@ -42,15 +42,15 @@ describe('RequirePlatformAdmin', () => {
 });
 
 describe('the navigation', () => {
-  it('has exactly the two platform-only entries (Companies, People), and neither is an Admin or Company entry', () => {
+  it('has exactly the three platform-only entries (Companies, People, Servers), and none is an Admin or Company entry', () => {
     const platformOnly = navEntries.filter((e) => e.platformOnly);
-    expect(platformOnly.map((e) => e.path)).toEqual(['/platform/companies', '/platform/users']);
+    expect(platformOnly.map((e) => e.path)).toEqual(['/platform/companies', '/platform/users', '/platform/servers']);
     expect(platformOnly.every((e) => !e.adminOnly)).toBe(true);
   });
 
   it('shows the platform administrator only the platform entries, and nobody else those entries', () => {
-    expect(visibleNavEntries(true, false).map((e) => e.path)).toEqual(['/platform/companies', '/platform/users']);
-    expect(visibleNavEntries(true, true).map((e) => e.path)).toEqual(['/platform/companies', '/platform/users']);
+    expect(visibleNavEntries(true, false).map((e) => e.path)).toEqual(['/platform/companies', '/platform/users', '/platform/servers']);
+    expect(visibleNavEntries(true, true).map((e) => e.path)).toEqual(['/platform/companies', '/platform/users', '/platform/servers']);
 
     for (const isAdmin of [true, false]) {
       expect(visibleNavEntries(false, isAdmin).some((e) => e.platformOnly)).toBe(false);

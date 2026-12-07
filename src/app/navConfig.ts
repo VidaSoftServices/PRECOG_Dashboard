@@ -14,6 +14,7 @@ import {
   HeartPulse24Regular,
   TextBulletListSquare24Regular,
   Building24Regular,
+  Server24Regular,
 } from '@fluentui/react-icons';
 
 export interface NavEntry {
@@ -30,6 +31,7 @@ export interface NavEntry {
 export const navEntries: NavEntry[] = [
   { path: '/platform/companies', label: 'Companies', icon: Building24Regular, adminOnly: false, platformOnly: true },
   { path: '/platform/users', label: 'People', icon: PeopleTeam24Regular, adminOnly: false, platformOnly: true },
+  { path: '/platform/servers', label: 'Servers', icon: Server24Regular, adminOnly: false, platformOnly: true },
   { path: '/', label: 'Overview', icon: Home24Regular, adminOnly: false },
   { path: '/devices', label: 'Devices', icon: DeviceMeetingRoom24Regular, adminOnly: false },
   { path: '/monitoring', label: 'Live Monitoring', icon: PulseSquare24Regular, adminOnly: false },

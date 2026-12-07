@@ -4,11 +4,16 @@ import { queryKeys } from '@/api/queryKeys';
 import type { components } from '@/api/schema.generated';
 import { serverBaseUrl } from '@/api/deviceRouting';
 
+/** A server as a Company's own people see it: one that serves their Company, with that Company's Device id range on it. */
 export type ServerDto = components['schemas']['ServerDto'];
+/** A server of the installation as the platform administrator manages it: with its role, the Companies it serves and its key's state. */
+export type PlatformServerDto = components['schemas']['PlatformServerDto'];
+export type ServerCompanyDto = components['schemas']['ServerCompanyDto'];
 export type SaveServerRequest = components['schemas']['SaveServerRequest'];
+export type ServerTestResultDto = components['schemas']['ServerTestResultDto'];
 export type ReplicationStatusDto = components['schemas']['ReplicationStatusDto'];
 
-/** The PRECOG servers of the caller's Company (Admins and Readers may read; only the platform administrator changes the registry). */
+/** The PRECOG servers that serve the caller's Company (Admins and Readers may read; only the platform administrator changes the registry). */
 export function useServers() {
   return useQuery({
     queryKey: queryKeys.servers,
@@ -16,48 +21,70 @@ export function useServers() {
   });
 }
 
-/** The servers of any Company, for the platform administrator (VSSSysAdmin) who alone manages the registry. */
-export function usePlatformServers(companyId: number) {
+/** Every server of the installation, for the platform administrator (VSSSysAdmin) who alone manages the registry. */
+export function usePlatformServers() {
   return useQuery({
-    queryKey: queryKeys.platformServers(companyId),
-    queryFn: async ({ signal }) =>
-      unwrap(await apiClient.GET('/api/Platform/Companies/{companyId}/Servers', { params: { path: { companyId } }, signal })),
+    queryKey: queryKeys.platformServers,
+    queryFn: async ({ signal }) => unwrap(await apiClient.GET('/api/Platform/Servers', { signal })),
   });
 }
 
-/** After a registry change: the platform list, the Company's own (read) list and the Device lists (they show the server's name). */
-function useRefreshServers(companyId: number) {
+/** After a registry change: the platform list, a Company's own (read) list and the Device lists (they show the server's name). */
+function useRefreshServers() {
   const queryClient = useQueryClient();
   return () => {
-    queryClient.invalidateQueries({ queryKey: queryKeys.platformServers(companyId) });
+    queryClient.invalidateQueries({ queryKey: queryKeys.platformServers });
     queryClient.invalidateQueries({ queryKey: queryKeys.servers });
     queryClient.invalidateQueries({ queryKey: queryKeys.devices });
   };
 }
 
-export function useCreatePlatformServer(companyId: number) {
-  const refresh = useRefreshServers(companyId);
+export function useCreatePlatformServer() {
+  const refresh = useRefreshServers();
   return useMutation({
-    mutationFn: async (body: SaveServerRequest) =>
-      unwrap(await apiClient.POST('/api/Platform/Companies/{companyId}/Servers', { params: { path: { companyId } }, body })),
+    mutationFn: async (body: SaveServerRequest) => unwrap(await apiClient.POST('/api/Platform/Servers', { body })),
     onSuccess: refresh,
   });
 }
 
-export function useUpdatePlatformServer(companyId: number) {
-  const refresh = useRefreshServers(companyId);
+export function useUpdatePlatformServer() {
+  const refresh = useRefreshServers();
   return useMutation({
     mutationFn: async ({ serverId, body }: { serverId: number; body: SaveServerRequest }) =>
-      unwrap(await apiClient.PUT('/api/Platform/Companies/{companyId}/Servers/{serverId}', { params: { path: { companyId, serverId } }, body })),
+      unwrap(await apiClient.PUT('/api/Platform/Servers/{serverId}', { params: { path: { serverId } }, body })),
     onSuccess: refresh,
   });
 }
 
-export function useDeletePlatformServer(companyId: number) {
-  const refresh = useRefreshServers(companyId);
+export function useDeletePlatformServer() {
+  const refresh = useRefreshServers();
   return useMutation({
-    mutationFn: async (serverId: number) =>
-      unwrap(await apiClient.DELETE('/api/Platform/Companies/{companyId}/Servers/{serverId}', { params: { path: { companyId, serverId } } })),
+    mutationFn: async (serverId: number) => unwrap(await apiClient.DELETE('/api/Platform/Servers/{serverId}', { params: { path: { serverId } } })),
+    onSuccess: refresh,
+  });
+}
+
+/** The server serves the Company, with this Device id range of that Company (both ends or neither): adds the Company or replaces its range. */
+export function useSaveServerCompany() {
+  const refresh = useRefreshServers();
+  return useMutation({
+    mutationFn: async (vars: { serverId: number; companyId: number; deviceIdFrom: number | null; deviceIdTo: number | null }) =>
+      unwrap(
+        await apiClient.PUT('/api/Platform/Servers/{serverId}/Companies/{companyId}', {
+          params: { path: { serverId: vars.serverId, companyId: vars.companyId } },
+          body: { deviceIdFrom: vars.deviceIdFrom, deviceIdTo: vars.deviceIdTo },
+        }),
+      ),
+    onSuccess: refresh,
+  });
+}
+
+/** The server no longer serves the Company (refused while Devices of the Company are on it). */
+export function useRemoveServerCompany() {
+  const refresh = useRefreshServers();
+  return useMutation({
+    mutationFn: async (vars: { serverId: number; companyId: number }) =>
+      unwrap(await apiClient.DELETE('/api/Platform/Servers/{serverId}/Companies/{companyId}', { params: { path: vars } })),
     onSuccess: refresh,
   });
 }
@@ -77,26 +104,34 @@ export function useAssignDeviceServer(deviceId: number) {
 }
 
 /**
- * Creates (or replaces) the replication secret of a server, for the platform administrator. The secret comes back ONCE in the result: the caller shows it and drops it -
- * it is never put in the query cache.
+ * Creates (or replaces) the key of a server. The key comes back ONCE in the result: the caller shows it and drops it - it is never put in the query cache
+ * (`gcTime: 0`, and the caller calls `reset()` when its dialog closes).
  */
-export function useCreateReplicationSecret(companyId: number) {
-  const refresh = useRefreshServers(companyId);
+export function useCreateServerKey() {
+  const refresh = useRefreshServers();
   return useMutation({
-    mutationFn: async (serverId: number) =>
-      unwrap(await apiClient.POST('/api/Platform/Companies/{companyId}/Servers/{serverId}/ReplicationSecret', { params: { path: { companyId, serverId } } })),
+    mutationFn: async (serverId: number) => unwrap(await apiClient.POST('/api/Platform/Servers/{serverId}/Key', { params: { path: { serverId } } })),
     gcTime: 0,
     onSuccess: refresh,
   });
 }
 
-/** Removes the replication secret: the server can no longer pull (it keeps working from the last state it received). */
-export function useRevokeReplicationSecret(companyId: number) {
-  const refresh = useRefreshServers(companyId);
+/** Removes the key of a server: it can no longer prove which entry it is, and a replica can no longer pull (it keeps working from the last state it received). */
+export function useRevokeServerKey() {
+  const refresh = useRefreshServers();
   return useMutation({
-    mutationFn: async (serverId: number) =>
-      unwrap(await apiClient.DELETE('/api/Platform/Companies/{companyId}/Servers/{serverId}/ReplicationSecret', { params: { path: { companyId, serverId } } })),
+    mutationFn: async (serverId: number) => unwrap(await apiClient.DELETE('/api/Platform/Servers/{serverId}/Key', { params: { path: { serverId } } })),
     onSuccess: refresh,
+  });
+}
+
+/**
+ * The connection test: the API calls the server's address and says whether a PRECOG API answers there, as which registry entry, and whether its .env holds the key
+ * issued for the entry. A server that cannot be reached is a normal answer (`reachable: false` with the reason), not an error.
+ */
+export function useTestServer() {
+  return useMutation({
+    mutationFn: async (serverId: number) => unwrap(await apiClient.POST('/api/Platform/Servers/{serverId}/Test', { params: { path: { serverId } } })),
   });
 }
 
