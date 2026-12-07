@@ -12,6 +12,11 @@ export const POLL_INTERVALS_MS = {
    * page, not a per-card interval.
    */
   liveMonitoringCycle: 5_000,
+  /**
+   * The takeover section of the Servers page (counter, stood-down state, what the server last learned of its pair). One small request, only while the
+   * section is shown - that is, only in an installation that has a standby. The API itself looks at the other server every 5 seconds.
+   */
+  installation: 15_000,
   /** Overview page's operational summary tiles. */
   overviewSummary: 30_000,
   /**

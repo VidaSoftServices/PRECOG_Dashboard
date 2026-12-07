@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { checkDeviceIdRange, checkServerForm, isValidServerAddress, roleOf, serverEnvLines, serverUrl, translateServerError, type ServerFormValues } from './serverForm';
+import { checkDeviceIdRange, checkServerForm, isValidLinkAddress, isValidServerAddress, roleOf, serverEnvLines, serverUrl, translateServerError, type ServerFormValues } from './serverForm';
 import { translate } from './language';
 
-const OK: ServerFormValues = { name: 'Plant A', address: 'plant-a.example.test', port: '', useTls: true, enabled: true, role: 'DataServer', standbyOfServerId: '', notes: '' };
+const OK: ServerFormValues = { name: 'Plant A', address: 'plant-a.example.test', port: '', useTls: true, enabled: true, role: 'DataServer', standbyOfServerId: '', linkAddress: '', notes: '' };
 
 describe('isValidServerAddress', () => {
   it.each(['plant-a.example.test', ' Plant-A.Example.TEST ', 'precog-server', '192.168.1.20', 'fd00::1', '2001:db8::2'])('accepts %s', (a) => {
@@ -133,5 +133,34 @@ describe('translateServerError', () => {
   it('translates a fixed refusal and passes an unknown text through unchanged', () => {
     expect(translateServerError('A server with this name already exists.', hu)).toBe('Már van ilyen nevű szerver.');
     expect(translateServerError('Something unexpected', hu)).toBe('Something unexpected');
+  });
+});
+
+describe('the address between servers and the takeover texts (S13)', () => {
+  const hu = (text: string, ...args: unknown[]) => translate(text, 'hu', args);
+
+  it('accepts an empty value or a whole http(s) address without a path, and nothing else', () => {
+    for (const ok of ['', '  ', 'http://10.0.0.5:5065', 'https://spare.example.test', 'https://spare.example.test/', 'http://[fd00::5]:5065']) expect(isValidLinkAddress(ok)).toBe(true);
+    for (const bad of ['spare.example.test', 'ftp://spare.example.test', 'http://spare.example.test/api', 'http://user@spare.example.test', 'http://spare.example.test?x=1', 'http://spare.example.test#a', 'http://a b', `http://${'a'.repeat(300)}.test`])
+      expect(isValidLinkAddress(bad)).toBe(false);
+    expect(Object.keys(checkServerForm({ name: 'A', address: 'a.example.test', port: '', useTls: true, enabled: true, role: 'DataServer', standbyOfServerId: '', linkAddress: 'a.example.test', notes: '' }))).toEqual(['linkAddress']);
+  });
+
+  it('translates what the API says about a takeover, with the names and numbers in place', () => {
+    const texts: [string, string][] = [
+      ['Spare took the master role over (generation 3, this server holds 2). This server accepts no Devices: make it the standby of Spare.', 'Spare átvette a master szerepet (számláló: 3, ezen a szerveren: 2). Ez a szerver nem fogad eszközöket: állítsd be Spare tartalékaként.'],
+      ['The master role was handed over to Spare. This server accepts no Devices: make it the standby of Spare.', 'A master szerepet átadtuk neki: Spare. Ez a szerver nem fogad eszközöket: állítsd be Spare tartalékaként.'],
+      ['Spare did not take over (HTTP 403). This server stays the master.', 'Spare nem vette át (HTTP 403). Ez a szerver marad a master.'],
+      ['Spare could not be reached. This server stays the master.', 'Spare nem érhető el. Ez a szerver marad a master.'],
+      ['Spare is not a standby of this master.', 'Spare nem ennek a masternek a tartaléka.'],
+      ['Spare has no key: create its key and write it into its .env file first.', 'Spare szervernek nincs kulcsa: előbb hozd létre a kulcsát, és írd be a .env fájljába.'],
+      ['The time limit must be between 15 and 3600 seconds.', 'Az időkorlát 15 és 3600 másodperc között lehet.'],
+      ['Automatic: the master (Cloud 1) did not answer for 61 seconds.', 'Automatikus: a master (Cloud 1) 61 másodpercig nem válaszolt.'],
+      ['Another server answered at that address (Server__Id 7).', 'Azon a címen egy másik szerver válaszolt (Server__Id 7).'],
+      ['The address answered HTTP 502.', 'A cím HTTP 502 választ adott.'],
+      ['Handed over by the platform administrator.', 'A platform adminisztrátora adta át.'],
+      ['Only the master can hand its role over. Open the Servers page of the master.', 'Csak a master adhatja át a szerepét. Nyisd meg a master Szerverek oldalát.'],
+    ];
+    for (const [english, hungarian] of texts) expect(translateServerError(english, hu)).toBe(hungarian);
   });
 });

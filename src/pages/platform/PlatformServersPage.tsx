@@ -48,6 +48,7 @@ import {
 } from '@/api/hooks/servers';
 import { ReplicationSection } from '@/pages/admin/ReplicationSection';
 import { ServerBadges, ServerErrorBar } from '@/pages/admin/ServersTab';
+import { TakeoverSection } from '@/pages/platform/TakeoverSection';
 import { formatDateTime } from '@/lib/dateTime';
 import { useT } from '@/lib/language';
 import {
@@ -89,7 +90,7 @@ const useStyles = makeStyles({
 
 // ---------------------------------------------------------------- the server's own settings
 
-const EMPTY: ServerFormValues = { name: '', address: '', port: '', useTls: true, enabled: true, role: 'DataServer', standbyOfServerId: '', notes: '' };
+const EMPTY: ServerFormValues = { name: '', address: '', port: '', useTls: true, enabled: true, role: 'DataServer', standbyOfServerId: '', linkAddress: '', notes: '' };
 
 const toForm = (s: PlatformServerDto): ServerFormValues => ({
   name: s.name ?? '',
@@ -99,6 +100,7 @@ const toForm = (s: PlatformServerDto): ServerFormValues => ({
   enabled: s.enabled ?? true,
   role: roleOf(s.role),
   standbyOfServerId: s.standbyOfServerId == null ? '' : String(s.standbyOfServerId),
+  linkAddress: s.linkAddress ?? '',
   notes: s.notes ?? '',
 });
 
@@ -110,13 +112,14 @@ const toRequest = (f: ServerFormValues): SaveServerRequest => ({
   enabled: f.enabled,
   role: f.role,
   standbyOfServerId: f.role === 'Standby' && f.standbyOfServerId !== '' ? Number(f.standbyOfServerId) : null,
+  linkAddress: f.linkAddress.trim() === '' ? null : f.linkAddress.trim(),
   notes: f.notes.trim() === '' ? null : f.notes.trim(),
 });
 
 const ROLE_HINT: Record<ServerRole, string> = {
   Master: 'The one server where companies, people, Devices and their credentials are created and changed. An installation has one.',
   DataServer: 'Holds the Devices assigned to it and their data, and a copy of the people and Devices it needs from the master.',
-  Standby: 'A complete copy of another server that can take its place. Only recorded for now: nothing is copied or switched over yet.',
+  Standby: 'A complete copy of the master that takes its place when the master stops answering. Its database must be set up as a copy that follows the master.',
 };
 
 function ServerEditor({ initial, serverId, servers, onDone }: { initial: ServerFormValues; serverId: number | null; servers: PlatformServerDto[]; onDone: () => void }) {
@@ -197,6 +200,14 @@ function ServerEditor({ initial, serverId, servers, onDone }: { initial: ServerF
           <Switch checked={form.enabled} label={form.enabled ? t('Enabled') : t('Disabled')} onChange={(_, d) => set({ enabled: d.checked })} />
         </Field>
       </div>
+      <Field
+        label={t('Server-to-server address')}
+        hint={t('Optional. The whole address the other servers of the installation call this one on, for example http://10.0.0.5:5065. Needed when two servers answer on the same public name; empty = the address above.')}
+        validationMessage={shown('linkAddress') ? t(shown('linkAddress')!) : undefined}
+        validationState={shown('linkAddress') ? 'error' : 'none'}
+      >
+        <Input value={form.linkAddress} maxLength={300} onChange={(_, d) => set({ linkAddress: d.value })} />
+      </Field>
       <Field label={t('Notes')} validationMessage={shown('notes') ? t(shown('notes')!) : undefined} validationState={shown('notes') ? 'error' : 'none'}>
         <Textarea value={form.notes} rows={2} onChange={(_, d) => set({ notes: d.value })} />
       </Field>
@@ -653,6 +664,7 @@ function ServerCard({ server, servers, companies, onEdit }: { server: PlatformSe
         {' · '}
         {t('{0} Device(s)', deviceCount)}
         {server.standbyOfServerName ? ` · ${t('Standby of {0}', server.standbyOfServerName)}` : ''}
+        {server.linkAddress ? ` · ${t('Between servers: {0}', server.linkAddress)}` : ''}
       </Text>
       {whyNotDeletable && (
         <Text size={200} className={styles.muted}>
@@ -724,6 +736,7 @@ export function PlatformServersPage() {
           {t('Add a server')}
         </Button>
       </div>
+      <TakeoverSection servers={list} />
       {editing === 'new' && <ServerEditor initial={EMPTY} serverId={null} servers={list} onDone={() => setEditing(null)} />}
       {servers.isLoading && <LoadingState label="" />}
       {servers.isError && <ErrorState error={servers.error} onRetry={() => servers.refetch()} />}

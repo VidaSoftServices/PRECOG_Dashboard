@@ -3,6 +3,7 @@ import { apiClient, unwrap } from '@/api/client';
 import { queryKeys } from '@/api/queryKeys';
 import type { components } from '@/api/schema.generated';
 import { serverBaseUrl } from '@/api/deviceRouting';
+import { POLL_INTERVALS_MS } from '@/lib/pollIntervals';
 
 /** A server as a Company's own people see it: one that serves their Company, with that Company's Device id range on it. */
 export type ServerDto = components['schemas']['ServerDto'];
@@ -12,6 +13,9 @@ export type ServerCompanyDto = components['schemas']['ServerCompanyDto'];
 export type SaveServerRequest = components['schemas']['SaveServerRequest'];
 export type ServerTestResultDto = components['schemas']['ServerTestResultDto'];
 export type ReplicationStatusDto = components['schemas']['ReplicationStatusDto'];
+/** The takeover of the master role as the answering server sees it: counter, settings, its own state and the other server(s) of its pair. */
+export type InstallationDto = components['schemas']['InstallationDto'];
+export type FailoverPeerDto = components['schemas']['FailoverPeerDto'];
 
 /** The PRECOG servers that serve the caller's Company (Admins and Readers may read; only the platform administrator changes the registry). */
 export function useServers() {
@@ -155,6 +159,41 @@ export function useSyncReplicaNow(server: ServerDto) {
     mutationFn: async () => unwrap(await apiClient.POST('/api/Replication/SyncNow', { baseUrl: baseUrlOfServer(server) })),
     onSuccess: (status) => {
       queryClient.setQueryData(queryKeys.replicaStatus(server.id ?? 0), status);
+    },
+  });
+}
+
+/** The takeover of the master role (S13). Asked only while `enabled` (an installation with a standby), then re-read every 15 seconds: the pair's state changes by itself. */
+export function useInstallation(enabled: boolean) {
+  return useQuery({
+    queryKey: queryKeys.installation,
+    enabled,
+    refetchInterval: POLL_INTERVALS_MS.installation,
+    queryFn: async ({ signal }) => unwrap(await apiClient.GET('/api/Platform/Installation', { signal })),
+  });
+}
+
+/** The automatic takeover's switch and its time limit (15 to 3600 seconds). */
+export function useUpdateInstallation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: { autoFailover: boolean; failoverAfterSeconds: number }) => unwrap(await apiClient.PUT('/api/Platform/Installation', { body })),
+    onSuccess: (updated) => queryClient.setQueryData(queryKeys.installation, updated),
+  });
+}
+
+/**
+ * The master hands its role over to its standby: the master stops accepting Devices, the standby makes its database writable and becomes the master. When the standby
+ * cannot be reached or refuses, the master stays the master (the API's answer says so). Afterwards the registry has changed: the server lists are read again.
+ */
+export function useHandOverMaster() {
+  const queryClient = useQueryClient();
+  const refresh = useRefreshServers();
+  return useMutation({
+    mutationFn: async (serverId: number) => unwrap(await apiClient.POST('/api/Platform/Servers/{serverId}/HandOver', { params: { path: { serverId } } })),
+    onSuccess: (updated) => {
+      queryClient.setQueryData(queryKeys.installation, updated);
+      refresh();
     },
   });
 }

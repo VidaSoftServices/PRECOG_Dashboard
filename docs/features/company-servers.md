@@ -1,4 +1,4 @@
-# The installation's servers (slices S6, S7, S9 - S12; S12: 2026-12-07)
+# The installation's servers (slices S6, S7, S9 - S13; S12 and S13: 2026-12-07)
 
 The API side (registry, roles, Companies and Device id ranges, the server's key, the connection test, allocation, `Server__Id`, replication) is in `c:\VS\PRECOG_API\docs\features\company-servers.md`. An **installation** is one master and its further PRECOG servers, each with its own database; the VidaSoft cloud and a customer's own installation work the same way and both can hold several Companies. **Only the platform administrator (VSSSysAdmin) registers, changes and removes a server** - on its own **Servers** page since S12 - and the Dashboard shows where a Device lives. Since slice S7 (2026-11-24) it also sends each Device's requests to the server the Device lives on (see "Routing between servers").
 
@@ -83,6 +83,23 @@ A server that runs with `Server__Role=Replica` pulls, every 60 s, the users (wit
 - **Check replica asks from the browser; Test connection asks from the API.** The first needs the browser to reach that server (https, CORS, the same token); the second only needs the API's own network to reach it and needs no sign-in there.
 - Hooks: `useReplicaStatus(server, enabled)`, `useSyncReplicaNow(server)` in `src/api/hooks/servers.ts`; `ReplicationSection.tsx` holds the UI (`{ server, canCheck }`); Hungarian texts in `translations.servers.ts`.
 - Tests: `ReplicationSection.test.tsx` (nothing on the answering server's card nor the master's, behind / last pull / error shown and no key button, no key, no Check replica without `canCheck` or for a disabled server, the replica asked only on the click and on its own address, Sync now, a server that answers as a master).
+
+## Takeover of the master role (slice S13, 2026-12-07)
+
+The rule, the watch and the limits are in the API's `docs/features/company-servers.md` ("Standby and takeover of the master role"). What the Dashboard shows:
+
+- **The card "Takeover of the master role"** (`src/pages/platform/TakeoverSection.tsx`) at the top of the Servers page, **only when the registry has a standby** - an installation without one sees nothing new and asks nothing (`useInstallation(enabled)`). It is re-read every 15 s (`POLL_INTERVALS_MS.installation`).
+  - **Takeover counter** (the API's `generation`), the last takeover with its reason.
+  - **Automatic takeover** switch (off = only a person changes the master) and **Take over after (seconds)**, 15 to 3600, checked next to the field (`isValidFailoverLimit` in `serverForm.ts`) and again by the API; **Save settings** is enabled only for a valid change (`PUT /api/Platform/Installation`).
+  - What the answering server last learned of the other one: Answers / Does not answer / Not checked yet, its role and counter, the reason when it does not answer, "Stood down". On the master, a standby whose database is not a following copy gets a warning (a takeover would serve from other data).
+  - **Hand over to <standby>** - only on a master that has not stood down - with a confirmation that says what happens (`POST /api/Platform/Servers/{id}/HandOver`). When the standby cannot be reached the API answers that the master stays the master; the text is shown translated next to the button.
+  - On a master that stood down: an error bar "This server no longer accepts Devices" with the API's reason. On the standby: an information bar. On a server without `Server__Id`: a warning that no takeover can happen.
+- **Server-to-server address** in the server editor (`linkAddress`, optional): the whole `http(s)://host[:port]` the servers call each other on, needed when two servers answer on the same public name. Checked by `isValidLinkAddress` (the API checks again); shown on the server's card.
+- The Standby role's hint no longer says "only recorded".
+- The API's takeover texts (reasons, refusals) are translated by `translateServerError` with their names and numbers in place.
+- Hooks: `useInstallation`, `useUpdateInstallation`, `useHandOverMaster` (`queryKeys.installation`).
+- Tests: `TakeoverSection.test.tsx` (not shown and no request without a standby; counter, last takeover, settings and the standby's state; the two warnings; saving and the refused limit; the handover only after the confirmation and its failure text; the stood-down master in Hungarian; the standby's own view), `serverForm.test.ts` (the address between servers; the Hungarian of the takeover texts).
+- **Not verified**: no second machine exists, so the card was never seen against a real pair; a real-browser check of this section was not made (component tests with a mocked API only).
 
 ## Checked in a real browser (2026-12-07)
 

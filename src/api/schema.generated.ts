@@ -2871,6 +2871,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/Platform/Installation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The takeover of the master role: counter, settings and what this server knows of its pair. Platform administrator only.
+         * @description Read-only. generation is the takeover counter (every takeover adds one; of two servers that both believe they are the master the higher number is right, the other stands down). autoFailover false is the manual stop: a standby never takes over by itself. failoverAfterSeconds is how long the master must stay silent first. peers is what the answering server last learned of the other server(s) of its pair (a master of its standbys, a standby of its master); empty when the installation has no standby.
+         */
+        get: operations["Platform_GetInstallation"];
+        /**
+         * Change the settings of the takeover. Platform administrator only.
+         * @description autoFailover (false = a standby never takes over by itself) and failoverAfterSeconds (15 to 3600). The standby reads them from its copy of the database, so a change reaches it with the copy.
+         */
+        put: operations["Platform_UpdateInstallation"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/Platform/Servers/{serverId}/HandOver": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hand the master role over to a standby. Platform administrator only, on the master.
+         * @description The planned takeover: this master stops accepting Devices (they keep their records and try again), waits a few seconds for the copy to receive the last changes, and asks the standby to take over (the standby makes its database writable, the takeover counter grows by one, the two entries swap roles and the Companies and Devices move to the new master). When the standby does not answer or refuses, this server stays the master. Afterwards this server accepts no Devices until it is set up as the standby of the new master.
+         */
+        post: operations["Platform_HandOver"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/Platform/Companies/{companyId}/Members": {
         parameters: {
             query?: never;
@@ -5476,6 +5520,41 @@ export interface components {
             /** @description Read-only. Every Device this User can currently access, from direct and group/location-derived grants combined. Empty (not "all Devices") when IsCompanyAdmin is true. */
             accessibleDeviceIds?: number[] | null;
         };
+        /** @description What one server last learned about another in the takeover watch. */
+        FailoverPeerDto: {
+            /**
+             * Format: int64
+             * @description The registry entry of the other server.
+             */
+            serverId?: number;
+            /** @description The name of the other server. */
+            name?: string | null;
+            /**
+             * Format: date-time
+             * @description When it was last called; null before the first call.
+             */
+            checkedAt?: string | null;
+            /** @description True when that server answered as the entry it is (with its key, when one was issued). */
+            reachable?: boolean | null;
+            /** @description Why the last call was not a good answer; null when it was. */
+            error?: string | null;
+            /**
+             * Format: date-time
+             * @description When it last answered well.
+             */
+            lastSeenAt?: string | null;
+            /** @description The role its own registry gives it. */
+            role?: string | null;
+            /**
+             * Format: int64
+             * @description The takeover counter in its own database.
+             */
+            generation?: number | null;
+            /** @description True when it was a master and stood down. */
+            stoodDown?: boolean | null;
+            /** @description True while its database is a copy that follows another one. */
+            databaseReadOnly?: boolean | null;
+        };
         /** @description One report of the Device in its firmware timeline. */
         FirmwareEventDto: {
             /**
@@ -5599,6 +5678,41 @@ export interface components {
              * @description Items that already had exactly this text.
              */
             unchanged?: number;
+        };
+        /** @description The takeover of the master role (GET /api/Platform/Installation). */
+        InstallationDto: {
+            /**
+             * Format: int64
+             * @description The takeover counter: every takeover adds one. Of two servers that both believe they are the master, the higher number is right.
+             */
+            generation?: number;
+            /** @description False = the manual stop: a standby never takes over by itself. */
+            autoFailover?: boolean;
+            /**
+             * Format: int32
+             * @description How long the master must stay silent before its standby takes over (15 to 3600 seconds).
+             */
+            failoverAfterSeconds?: number;
+            /**
+             * Format: date-time
+             * @description When the master role last changed hands; null when it never did.
+             */
+            lastTakeoverAt?: string | null;
+            /** @description Why it changed hands: automatic (the master was silent), handed over, or forced. */
+            lastTakeoverReason?: string | null;
+            /**
+             * Format: int64
+             * @description The registry entry the answering server is (its Server__Id), or null.
+             */
+            thisServerId?: number | null;
+            /** @description Master, DataServer or Standby: the role of the answering server's entry; null when it has none. */
+            thisServerRole?: string | null;
+            /** @description True when the answering server was the master and found a newer one: it accepts no Device. */
+            thisServerStoodDown?: boolean;
+            /** @description Why the answering server stood down; null when it did not. */
+            stoodDownReason?: string | null;
+            /** @description What the answering server last learned about the other server(s) of its pair: a master about its standbys, a standby about its master. Empty without a pair. */
+            peers?: components["schemas"]["FailoverPeerDto"][] | null;
         };
         /** @description A pending invitation. The link itself is never returned: it exists only in the e-mail. */
         InvitationDto: {
@@ -6792,6 +6906,11 @@ export interface components {
              *     Matches, DoesNotMatch, NotSetOnServer (the .env has none) or NoKeyIssued (no key was created for this entry). Null for every other server (use the connection test).
              */
             thisServerKeyState?: string | null;
+            /**
+             * @description The address the servers call this server on among themselves (a standby watching its master, a master asking its standby), as a whole address such as
+             *     http://10.0.0.5:5065. Null = the public address is used.
+             */
+            linkAddress?: string | null;
         };
         /** @description A User as the platform administrator sees it across all Companies. */
         PlatformUserDto: {
@@ -7233,6 +7352,11 @@ export interface components {
             standbyOfServerId?: number | null;
             /** @description Optional, at most 1000 characters. */
             notes?: string | null;
+            /**
+             * @description Optional: the address the servers call this server on among themselves, as a whole http:// or https:// address without a path (at most 300 characters).
+             *     Needed for a master and its standby when both answer on the same public name.
+             */
+            linkAddress?: string | null;
         };
         /**
          * @description One exact Sensor aggregation stream, including the raw/base stream
@@ -8156,6 +8280,16 @@ export interface components {
              */
             timeZone?: string | null;
         };
+        /** @description The settings of the takeover (PUT /api/Platform/Installation). */
+        UpdateInstallationRequest: {
+            /** @description False = the manual stop: a standby never takes over by itself. */
+            autoFailover?: boolean;
+            /**
+             * Format: int32
+             * @description 15 to 3600.
+             */
+            failoverAfterSeconds?: number;
+        };
         UpdateIssueCategoryRequest: {
             /** @description New display name. Its normalization must not collide with another category of the same Company. */
             name?: string | null;
@@ -8934,49 +9068,49 @@ export interface operations {
                  *       {
                  *         "sensorId": 3,
                  *         "period": 1,
-                 *         "measured": "2026-12-01T08:55:28.5057018Z",
+                 *         "measured": "2026-12-01T14:55:23.5110019Z",
                  *         "actual": 1
                  *       },
                  *       {
                  *         "sensorId": 3,
                  *         "period": 2,
-                 *         "measured": "2026-12-02T08:55:28.5057474Z",
+                 *         "measured": "2026-12-02T14:55:23.5110038Z",
                  *         "actual": 2
                  *       },
                  *       {
                  *         "sensorId": 3,
                  *         "period": 3,
-                 *         "measured": "2026-12-03T08:55:28.5057476Z",
+                 *         "measured": "2026-12-03T14:55:23.511004Z",
                  *         "actual": 3
                  *       },
                  *       {
                  *         "sensorId": 3,
                  *         "period": 4,
-                 *         "measured": "2026-12-04T08:55:28.5057478Z",
+                 *         "measured": "2026-12-04T14:55:23.5110041Z",
                  *         "actual": 2
                  *       },
                  *       {
                  *         "sensorId": 3,
                  *         "period": 5,
-                 *         "measured": "2026-12-05T08:55:28.505748Z",
+                 *         "measured": "2026-12-05T14:55:23.5110043Z",
                  *         "actual": 1
                  *       },
                  *       {
                  *         "sensorId": 3,
                  *         "period": 6,
-                 *         "measured": "2026-12-06T08:55:28.5057491Z",
+                 *         "measured": "2026-12-06T14:55:23.511005Z",
                  *         "actual": 10
                  *       },
                  *       {
                  *         "sensorId": 4,
                  *         "period": 1,
-                 *         "measured": "2026-12-01T08:55:28.5057492Z",
+                 *         "measured": "2026-12-01T14:55:23.5110052Z",
                  *         "actual": 55.4
                  *       },
                  *       {
                  *         "sensorId": 4,
                  *         "period": 2,
-                 *         "measured": "2026-12-02T08:55:28.5057494Z",
+                 *         "measured": "2026-12-02T14:55:23.5110053Z",
                  *         "actual": 56.1
                  *       }
                  *     ]
@@ -8987,49 +9121,49 @@ export interface operations {
                  *       {
                  *         "sensorId": 3,
                  *         "period": 1,
-                 *         "measured": "2026-12-01T08:55:28.5057018Z",
+                 *         "measured": "2026-12-01T14:55:23.5110019Z",
                  *         "actual": 1
                  *       },
                  *       {
                  *         "sensorId": 3,
                  *         "period": 2,
-                 *         "measured": "2026-12-02T08:55:28.5057474Z",
+                 *         "measured": "2026-12-02T14:55:23.5110038Z",
                  *         "actual": 2
                  *       },
                  *       {
                  *         "sensorId": 3,
                  *         "period": 3,
-                 *         "measured": "2026-12-03T08:55:28.5057476Z",
+                 *         "measured": "2026-12-03T14:55:23.511004Z",
                  *         "actual": 3
                  *       },
                  *       {
                  *         "sensorId": 3,
                  *         "period": 4,
-                 *         "measured": "2026-12-04T08:55:28.5057478Z",
+                 *         "measured": "2026-12-04T14:55:23.5110041Z",
                  *         "actual": 2
                  *       },
                  *       {
                  *         "sensorId": 3,
                  *         "period": 5,
-                 *         "measured": "2026-12-05T08:55:28.505748Z",
+                 *         "measured": "2026-12-05T14:55:23.5110043Z",
                  *         "actual": 1
                  *       },
                  *       {
                  *         "sensorId": 3,
                  *         "period": 6,
-                 *         "measured": "2026-12-06T08:55:28.5057491Z",
+                 *         "measured": "2026-12-06T14:55:23.511005Z",
                  *         "actual": 10
                  *       },
                  *       {
                  *         "sensorId": 4,
                  *         "period": 1,
-                 *         "measured": "2026-12-01T08:55:28.5057492Z",
+                 *         "measured": "2026-12-01T14:55:23.5110052Z",
                  *         "actual": 55.4
                  *       },
                  *       {
                  *         "sensorId": 4,
                  *         "period": 2,
-                 *         "measured": "2026-12-02T08:55:28.5057494Z",
+                 *         "measured": "2026-12-02T14:55:23.5110053Z",
                  *         "actual": 56.1
                  *       }
                  *     ]
@@ -9040,49 +9174,49 @@ export interface operations {
                  *       {
                  *         "sensorId": 3,
                  *         "period": 1,
-                 *         "measured": "2026-12-01T08:55:28.5057018Z",
+                 *         "measured": "2026-12-01T14:55:23.5110019Z",
                  *         "actual": 1
                  *       },
                  *       {
                  *         "sensorId": 3,
                  *         "period": 2,
-                 *         "measured": "2026-12-02T08:55:28.5057474Z",
+                 *         "measured": "2026-12-02T14:55:23.5110038Z",
                  *         "actual": 2
                  *       },
                  *       {
                  *         "sensorId": 3,
                  *         "period": 3,
-                 *         "measured": "2026-12-03T08:55:28.5057476Z",
+                 *         "measured": "2026-12-03T14:55:23.511004Z",
                  *         "actual": 3
                  *       },
                  *       {
                  *         "sensorId": 3,
                  *         "period": 4,
-                 *         "measured": "2026-12-04T08:55:28.5057478Z",
+                 *         "measured": "2026-12-04T14:55:23.5110041Z",
                  *         "actual": 2
                  *       },
                  *       {
                  *         "sensorId": 3,
                  *         "period": 5,
-                 *         "measured": "2026-12-05T08:55:28.505748Z",
+                 *         "measured": "2026-12-05T14:55:23.5110043Z",
                  *         "actual": 1
                  *       },
                  *       {
                  *         "sensorId": 3,
                  *         "period": 6,
-                 *         "measured": "2026-12-06T08:55:28.5057491Z",
+                 *         "measured": "2026-12-06T14:55:23.511005Z",
                  *         "actual": 10
                  *       },
                  *       {
                  *         "sensorId": 4,
                  *         "period": 1,
-                 *         "measured": "2026-12-01T08:55:28.5057492Z",
+                 *         "measured": "2026-12-01T14:55:23.5110052Z",
                  *         "actual": 55.4
                  *       },
                  *       {
                  *         "sensorId": 4,
                  *         "period": 2,
-                 *         "measured": "2026-12-02T08:55:28.5057494Z",
+                 *         "measured": "2026-12-02T14:55:23.5110053Z",
                  *         "actual": 56.1
                  *       }
                  *     ]
@@ -9436,22 +9570,22 @@ export interface operations {
                  *         "curveData": [
                  *           {
                  *             "period": 1,
-                 *             "measured": "2026-12-07T05:55:28.560202Z",
+                 *             "measured": "2026-12-07T11:55:23.52712Z",
                  *             "actual": 200
                  *           },
                  *           {
                  *             "period": 2,
-                 *             "measured": "2026-12-07T06:25:28.5602419Z",
+                 *             "measured": "2026-12-07T12:25:23.5271221Z",
                  *             "actual": 370
                  *           },
                  *           {
                  *             "period": 3,
-                 *             "measured": "2026-12-07T06:55:28.5602421Z",
+                 *             "measured": "2026-12-07T12:55:23.5271223Z",
                  *             "actual": 810
                  *           },
                  *           {
                  *             "period": 4,
-                 *             "measured": "2026-12-07T07:25:28.5602423Z",
+                 *             "measured": "2026-12-07T13:25:23.5271224Z",
                  *             "actual": 680
                  *           }
                  *         ]
@@ -9462,22 +9596,22 @@ export interface operations {
                  *         "curveData": [
                  *           {
                  *             "period": 1,
-                 *             "measured": "2026-12-07T07:55:28.5602655Z",
+                 *             "measured": "2026-12-07T13:55:23.5271227Z",
                  *             "actual": 220
                  *           },
                  *           {
                  *             "period": 2,
-                 *             "measured": "2026-12-07T08:10:28.5602658Z",
+                 *             "measured": "2026-12-07T14:10:23.5271229Z",
                  *             "actual": 500
                  *           },
                  *           {
                  *             "period": 3,
-                 *             "measured": "2026-12-07T08:25:28.5602672Z",
+                 *             "measured": "2026-12-07T14:25:23.5271235Z",
                  *             "actual": 970
                  *           },
                  *           {
                  *             "period": 4,
-                 *             "measured": "2026-12-07T08:40:28.5602674Z",
+                 *             "measured": "2026-12-07T14:40:23.5271236Z",
                  *             "actual": 610
                  *           }
                  *         ]
@@ -9488,12 +9622,12 @@ export interface operations {
                  *         "curveData": [
                  *           {
                  *             "period": 1,
-                 *             "measured": "2026-12-07T05:55:28.5602677Z",
+                 *             "measured": "2026-12-07T11:55:23.5271238Z",
                  *             "actual": 12.5
                  *           },
                  *           {
                  *             "period": 2,
-                 *             "measured": "2026-12-07T06:25:28.5602679Z",
+                 *             "measured": "2026-12-07T12:25:23.527124Z",
                  *             "actual": 13.1
                  *           }
                  *         ]
@@ -9509,22 +9643,22 @@ export interface operations {
                  *         "curveData": [
                  *           {
                  *             "period": 1,
-                 *             "measured": "2026-12-07T05:55:28.560202Z",
+                 *             "measured": "2026-12-07T11:55:23.52712Z",
                  *             "actual": 200
                  *           },
                  *           {
                  *             "period": 2,
-                 *             "measured": "2026-12-07T06:25:28.5602419Z",
+                 *             "measured": "2026-12-07T12:25:23.5271221Z",
                  *             "actual": 370
                  *           },
                  *           {
                  *             "period": 3,
-                 *             "measured": "2026-12-07T06:55:28.5602421Z",
+                 *             "measured": "2026-12-07T12:55:23.5271223Z",
                  *             "actual": 810
                  *           },
                  *           {
                  *             "period": 4,
-                 *             "measured": "2026-12-07T07:25:28.5602423Z",
+                 *             "measured": "2026-12-07T13:25:23.5271224Z",
                  *             "actual": 680
                  *           }
                  *         ]
@@ -9535,22 +9669,22 @@ export interface operations {
                  *         "curveData": [
                  *           {
                  *             "period": 1,
-                 *             "measured": "2026-12-07T07:55:28.5602655Z",
+                 *             "measured": "2026-12-07T13:55:23.5271227Z",
                  *             "actual": 220
                  *           },
                  *           {
                  *             "period": 2,
-                 *             "measured": "2026-12-07T08:10:28.5602658Z",
+                 *             "measured": "2026-12-07T14:10:23.5271229Z",
                  *             "actual": 500
                  *           },
                  *           {
                  *             "period": 3,
-                 *             "measured": "2026-12-07T08:25:28.5602672Z",
+                 *             "measured": "2026-12-07T14:25:23.5271235Z",
                  *             "actual": 970
                  *           },
                  *           {
                  *             "period": 4,
-                 *             "measured": "2026-12-07T08:40:28.5602674Z",
+                 *             "measured": "2026-12-07T14:40:23.5271236Z",
                  *             "actual": 610
                  *           }
                  *         ]
@@ -9561,12 +9695,12 @@ export interface operations {
                  *         "curveData": [
                  *           {
                  *             "period": 1,
-                 *             "measured": "2026-12-07T05:55:28.5602677Z",
+                 *             "measured": "2026-12-07T11:55:23.5271238Z",
                  *             "actual": 12.5
                  *           },
                  *           {
                  *             "period": 2,
-                 *             "measured": "2026-12-07T06:25:28.5602679Z",
+                 *             "measured": "2026-12-07T12:25:23.527124Z",
                  *             "actual": 13.1
                  *           }
                  *         ]
@@ -9582,22 +9716,22 @@ export interface operations {
                  *         "curveData": [
                  *           {
                  *             "period": 1,
-                 *             "measured": "2026-12-07T05:55:28.560202Z",
+                 *             "measured": "2026-12-07T11:55:23.52712Z",
                  *             "actual": 200
                  *           },
                  *           {
                  *             "period": 2,
-                 *             "measured": "2026-12-07T06:25:28.5602419Z",
+                 *             "measured": "2026-12-07T12:25:23.5271221Z",
                  *             "actual": 370
                  *           },
                  *           {
                  *             "period": 3,
-                 *             "measured": "2026-12-07T06:55:28.5602421Z",
+                 *             "measured": "2026-12-07T12:55:23.5271223Z",
                  *             "actual": 810
                  *           },
                  *           {
                  *             "period": 4,
-                 *             "measured": "2026-12-07T07:25:28.5602423Z",
+                 *             "measured": "2026-12-07T13:25:23.5271224Z",
                  *             "actual": 680
                  *           }
                  *         ]
@@ -9608,22 +9742,22 @@ export interface operations {
                  *         "curveData": [
                  *           {
                  *             "period": 1,
-                 *             "measured": "2026-12-07T07:55:28.5602655Z",
+                 *             "measured": "2026-12-07T13:55:23.5271227Z",
                  *             "actual": 220
                  *           },
                  *           {
                  *             "period": 2,
-                 *             "measured": "2026-12-07T08:10:28.5602658Z",
+                 *             "measured": "2026-12-07T14:10:23.5271229Z",
                  *             "actual": 500
                  *           },
                  *           {
                  *             "period": 3,
-                 *             "measured": "2026-12-07T08:25:28.5602672Z",
+                 *             "measured": "2026-12-07T14:25:23.5271235Z",
                  *             "actual": 970
                  *           },
                  *           {
                  *             "period": 4,
-                 *             "measured": "2026-12-07T08:40:28.5602674Z",
+                 *             "measured": "2026-12-07T14:40:23.5271236Z",
                  *             "actual": 610
                  *           }
                  *         ]
@@ -9634,12 +9768,12 @@ export interface operations {
                  *         "curveData": [
                  *           {
                  *             "period": 1,
-                 *             "measured": "2026-12-07T05:55:28.5602677Z",
+                 *             "measured": "2026-12-07T11:55:23.5271238Z",
                  *             "actual": 12.5
                  *           },
                  *           {
                  *             "period": 2,
-                 *             "measured": "2026-12-07T06:25:28.5602679Z",
+                 *             "measured": "2026-12-07T12:25:23.527124Z",
                  *             "actual": 13.1
                  *           }
                  *         ]
@@ -11333,49 +11467,49 @@ export interface operations {
                  *       {
                  *         "sensorId": 1,
                  *         "period": 1,
-                 *         "measured": "2026-12-01T08:55:28.6672382Z",
+                 *         "measured": "2026-12-01T14:55:23.608046Z",
                  *         "actual": 1
                  *       },
                  *       {
                  *         "sensorId": 1,
                  *         "period": 2,
-                 *         "measured": "2026-12-02T08:55:28.6672667Z",
+                 *         "measured": "2026-12-02T14:55:23.6080478Z",
                  *         "actual": 2
                  *       },
                  *       {
                  *         "sensorId": 1,
                  *         "period": 3,
-                 *         "measured": "2026-12-03T08:55:28.6672669Z",
+                 *         "measured": "2026-12-03T14:55:23.608048Z",
                  *         "actual": 3
                  *       },
                  *       {
                  *         "sensorId": 1,
                  *         "period": 4,
-                 *         "measured": "2026-12-04T08:55:28.667267Z",
+                 *         "measured": "2026-12-04T14:55:23.6080482Z",
                  *         "actual": 2
                  *       },
                  *       {
                  *         "sensorId": 1,
                  *         "period": 5,
-                 *         "measured": "2026-12-05T08:55:28.6672672Z",
+                 *         "measured": "2026-12-05T14:55:23.6080492Z",
                  *         "actual": 1
                  *       },
                  *       {
                  *         "sensorId": 1,
                  *         "period": 6,
-                 *         "measured": "2026-12-06T08:55:28.66727Z",
+                 *         "measured": "2026-12-06T14:55:23.6080497Z",
                  *         "actual": 10
                  *       },
                  *       {
                  *         "sensorId": 2,
                  *         "period": 1,
-                 *         "measured": "2026-12-01T08:55:28.6672702Z",
+                 *         "measured": "2026-12-01T14:55:23.6080498Z",
                  *         "actual": 55.4
                  *       },
                  *       {
                  *         "sensorId": 2,
                  *         "period": 2,
-                 *         "measured": "2026-12-02T08:55:28.6672703Z",
+                 *         "measured": "2026-12-02T14:55:23.60805Z",
                  *         "actual": 56.1
                  *       }
                  *     ]
@@ -11386,49 +11520,49 @@ export interface operations {
                  *       {
                  *         "sensorId": 1,
                  *         "period": 1,
-                 *         "measured": "2026-12-01T08:55:28.6672382Z",
+                 *         "measured": "2026-12-01T14:55:23.608046Z",
                  *         "actual": 1
                  *       },
                  *       {
                  *         "sensorId": 1,
                  *         "period": 2,
-                 *         "measured": "2026-12-02T08:55:28.6672667Z",
+                 *         "measured": "2026-12-02T14:55:23.6080478Z",
                  *         "actual": 2
                  *       },
                  *       {
                  *         "sensorId": 1,
                  *         "period": 3,
-                 *         "measured": "2026-12-03T08:55:28.6672669Z",
+                 *         "measured": "2026-12-03T14:55:23.608048Z",
                  *         "actual": 3
                  *       },
                  *       {
                  *         "sensorId": 1,
                  *         "period": 4,
-                 *         "measured": "2026-12-04T08:55:28.667267Z",
+                 *         "measured": "2026-12-04T14:55:23.6080482Z",
                  *         "actual": 2
                  *       },
                  *       {
                  *         "sensorId": 1,
                  *         "period": 5,
-                 *         "measured": "2026-12-05T08:55:28.6672672Z",
+                 *         "measured": "2026-12-05T14:55:23.6080492Z",
                  *         "actual": 1
                  *       },
                  *       {
                  *         "sensorId": 1,
                  *         "period": 6,
-                 *         "measured": "2026-12-06T08:55:28.66727Z",
+                 *         "measured": "2026-12-06T14:55:23.6080497Z",
                  *         "actual": 10
                  *       },
                  *       {
                  *         "sensorId": 2,
                  *         "period": 1,
-                 *         "measured": "2026-12-01T08:55:28.6672702Z",
+                 *         "measured": "2026-12-01T14:55:23.6080498Z",
                  *         "actual": 55.4
                  *       },
                  *       {
                  *         "sensorId": 2,
                  *         "period": 2,
-                 *         "measured": "2026-12-02T08:55:28.6672703Z",
+                 *         "measured": "2026-12-02T14:55:23.60805Z",
                  *         "actual": 56.1
                  *       }
                  *     ]
@@ -11439,49 +11573,49 @@ export interface operations {
                  *       {
                  *         "sensorId": 1,
                  *         "period": 1,
-                 *         "measured": "2026-12-01T08:55:28.6672382Z",
+                 *         "measured": "2026-12-01T14:55:23.608046Z",
                  *         "actual": 1
                  *       },
                  *       {
                  *         "sensorId": 1,
                  *         "period": 2,
-                 *         "measured": "2026-12-02T08:55:28.6672667Z",
+                 *         "measured": "2026-12-02T14:55:23.6080478Z",
                  *         "actual": 2
                  *       },
                  *       {
                  *         "sensorId": 1,
                  *         "period": 3,
-                 *         "measured": "2026-12-03T08:55:28.6672669Z",
+                 *         "measured": "2026-12-03T14:55:23.608048Z",
                  *         "actual": 3
                  *       },
                  *       {
                  *         "sensorId": 1,
                  *         "period": 4,
-                 *         "measured": "2026-12-04T08:55:28.667267Z",
+                 *         "measured": "2026-12-04T14:55:23.6080482Z",
                  *         "actual": 2
                  *       },
                  *       {
                  *         "sensorId": 1,
                  *         "period": 5,
-                 *         "measured": "2026-12-05T08:55:28.6672672Z",
+                 *         "measured": "2026-12-05T14:55:23.6080492Z",
                  *         "actual": 1
                  *       },
                  *       {
                  *         "sensorId": 1,
                  *         "period": 6,
-                 *         "measured": "2026-12-06T08:55:28.66727Z",
+                 *         "measured": "2026-12-06T14:55:23.6080497Z",
                  *         "actual": 10
                  *       },
                  *       {
                  *         "sensorId": 2,
                  *         "period": 1,
-                 *         "measured": "2026-12-01T08:55:28.6672702Z",
+                 *         "measured": "2026-12-01T14:55:23.6080498Z",
                  *         "actual": 55.4
                  *       },
                  *       {
                  *         "sensorId": 2,
                  *         "period": 2,
-                 *         "measured": "2026-12-02T08:55:28.6672703Z",
+                 *         "measured": "2026-12-02T14:55:23.60805Z",
                  *         "actual": 56.1
                  *       }
                  *     ]
@@ -16485,22 +16619,22 @@ export interface operations {
                  *         "curveData": [
                  *           {
                  *             "period": 1,
-                 *             "measured": "2026-12-07T05:55:28.8772329Z",
+                 *             "measured": "2026-12-07T11:55:23.8389844Z",
                  *             "actual": 200
                  *           },
                  *           {
                  *             "period": 2,
-                 *             "measured": "2026-12-07T06:25:28.8772669Z",
+                 *             "measured": "2026-12-07T12:25:23.8389861Z",
                  *             "actual": 370
                  *           },
                  *           {
                  *             "period": 3,
-                 *             "measured": "2026-12-07T06:55:28.8772671Z",
+                 *             "measured": "2026-12-07T12:55:23.8389863Z",
                  *             "actual": 810
                  *           },
                  *           {
                  *             "period": 4,
-                 *             "measured": "2026-12-07T07:25:28.8772672Z",
+                 *             "measured": "2026-12-07T13:25:23.8389864Z",
                  *             "actual": 680
                  *           }
                  *         ]
@@ -16511,22 +16645,22 @@ export interface operations {
                  *         "curveData": [
                  *           {
                  *             "period": 1,
-                 *             "measured": "2026-12-07T07:55:28.8772898Z",
+                 *             "measured": "2026-12-07T13:55:23.8389867Z",
                  *             "actual": 220
                  *           },
                  *           {
                  *             "period": 2,
-                 *             "measured": "2026-12-07T08:10:28.8772901Z",
+                 *             "measured": "2026-12-07T14:10:23.8389869Z",
                  *             "actual": 500
                  *           },
                  *           {
                  *             "period": 3,
-                 *             "measured": "2026-12-07T08:25:28.8772904Z",
+                 *             "measured": "2026-12-07T14:25:23.8389876Z",
                  *             "actual": 970
                  *           },
                  *           {
                  *             "period": 4,
-                 *             "measured": "2026-12-07T08:40:28.8772905Z",
+                 *             "measured": "2026-12-07T14:40:23.8389878Z",
                  *             "actual": 610
                  *           }
                  *         ]
@@ -16537,12 +16671,12 @@ export interface operations {
                  *         "curveData": [
                  *           {
                  *             "period": 1,
-                 *             "measured": "2026-12-07T05:55:28.8772908Z",
+                 *             "measured": "2026-12-07T11:55:23.838988Z",
                  *             "actual": 12.5
                  *           },
                  *           {
                  *             "period": 2,
-                 *             "measured": "2026-12-07T06:25:28.8772909Z",
+                 *             "measured": "2026-12-07T12:25:23.8389881Z",
                  *             "actual": 13.1
                  *           }
                  *         ]
@@ -16558,22 +16692,22 @@ export interface operations {
                  *         "curveData": [
                  *           {
                  *             "period": 1,
-                 *             "measured": "2026-12-07T05:55:28.8772329Z",
+                 *             "measured": "2026-12-07T11:55:23.8389844Z",
                  *             "actual": 200
                  *           },
                  *           {
                  *             "period": 2,
-                 *             "measured": "2026-12-07T06:25:28.8772669Z",
+                 *             "measured": "2026-12-07T12:25:23.8389861Z",
                  *             "actual": 370
                  *           },
                  *           {
                  *             "period": 3,
-                 *             "measured": "2026-12-07T06:55:28.8772671Z",
+                 *             "measured": "2026-12-07T12:55:23.8389863Z",
                  *             "actual": 810
                  *           },
                  *           {
                  *             "period": 4,
-                 *             "measured": "2026-12-07T07:25:28.8772672Z",
+                 *             "measured": "2026-12-07T13:25:23.8389864Z",
                  *             "actual": 680
                  *           }
                  *         ]
@@ -16584,22 +16718,22 @@ export interface operations {
                  *         "curveData": [
                  *           {
                  *             "period": 1,
-                 *             "measured": "2026-12-07T07:55:28.8772898Z",
+                 *             "measured": "2026-12-07T13:55:23.8389867Z",
                  *             "actual": 220
                  *           },
                  *           {
                  *             "period": 2,
-                 *             "measured": "2026-12-07T08:10:28.8772901Z",
+                 *             "measured": "2026-12-07T14:10:23.8389869Z",
                  *             "actual": 500
                  *           },
                  *           {
                  *             "period": 3,
-                 *             "measured": "2026-12-07T08:25:28.8772904Z",
+                 *             "measured": "2026-12-07T14:25:23.8389876Z",
                  *             "actual": 970
                  *           },
                  *           {
                  *             "period": 4,
-                 *             "measured": "2026-12-07T08:40:28.8772905Z",
+                 *             "measured": "2026-12-07T14:40:23.8389878Z",
                  *             "actual": 610
                  *           }
                  *         ]
@@ -16610,12 +16744,12 @@ export interface operations {
                  *         "curveData": [
                  *           {
                  *             "period": 1,
-                 *             "measured": "2026-12-07T05:55:28.8772908Z",
+                 *             "measured": "2026-12-07T11:55:23.838988Z",
                  *             "actual": 12.5
                  *           },
                  *           {
                  *             "period": 2,
-                 *             "measured": "2026-12-07T06:25:28.8772909Z",
+                 *             "measured": "2026-12-07T12:25:23.8389881Z",
                  *             "actual": 13.1
                  *           }
                  *         ]
@@ -16631,22 +16765,22 @@ export interface operations {
                  *         "curveData": [
                  *           {
                  *             "period": 1,
-                 *             "measured": "2026-12-07T05:55:28.8772329Z",
+                 *             "measured": "2026-12-07T11:55:23.8389844Z",
                  *             "actual": 200
                  *           },
                  *           {
                  *             "period": 2,
-                 *             "measured": "2026-12-07T06:25:28.8772669Z",
+                 *             "measured": "2026-12-07T12:25:23.8389861Z",
                  *             "actual": 370
                  *           },
                  *           {
                  *             "period": 3,
-                 *             "measured": "2026-12-07T06:55:28.8772671Z",
+                 *             "measured": "2026-12-07T12:55:23.8389863Z",
                  *             "actual": 810
                  *           },
                  *           {
                  *             "period": 4,
-                 *             "measured": "2026-12-07T07:25:28.8772672Z",
+                 *             "measured": "2026-12-07T13:25:23.8389864Z",
                  *             "actual": 680
                  *           }
                  *         ]
@@ -16657,22 +16791,22 @@ export interface operations {
                  *         "curveData": [
                  *           {
                  *             "period": 1,
-                 *             "measured": "2026-12-07T07:55:28.8772898Z",
+                 *             "measured": "2026-12-07T13:55:23.8389867Z",
                  *             "actual": 220
                  *           },
                  *           {
                  *             "period": 2,
-                 *             "measured": "2026-12-07T08:10:28.8772901Z",
+                 *             "measured": "2026-12-07T14:10:23.8389869Z",
                  *             "actual": 500
                  *           },
                  *           {
                  *             "period": 3,
-                 *             "measured": "2026-12-07T08:25:28.8772904Z",
+                 *             "measured": "2026-12-07T14:25:23.8389876Z",
                  *             "actual": 970
                  *           },
                  *           {
                  *             "period": 4,
-                 *             "measured": "2026-12-07T08:40:28.8772905Z",
+                 *             "measured": "2026-12-07T14:40:23.8389878Z",
                  *             "actual": 610
                  *           }
                  *         ]
@@ -16683,12 +16817,12 @@ export interface operations {
                  *         "curveData": [
                  *           {
                  *             "period": 1,
-                 *             "measured": "2026-12-07T05:55:28.8772908Z",
+                 *             "measured": "2026-12-07T11:55:23.838988Z",
                  *             "actual": 12.5
                  *           },
                  *           {
                  *             "period": 2,
-                 *             "measured": "2026-12-07T06:25:28.8772909Z",
+                 *             "measured": "2026-12-07T12:25:23.8389881Z",
                  *             "actual": 13.1
                  *           }
                  *         ]
@@ -17820,6 +17954,138 @@ export interface operations {
             };
             /** @description No such server. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Platform_GetInstallation: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Provide HMAC Key generated with Authentication / Request_HMAC_Key and valid for 15 minutes. */
+                HMAC_Key: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The state of the takeover. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["InstallationDto"];
+                    "application/json": components["schemas"]["InstallationDto"];
+                    "text/json": components["schemas"]["InstallationDto"];
+                };
+            };
+            /** @description The caller is not the platform administrator. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Platform_UpdateInstallation: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Provide HMAC Key generated with Authentication / Request_HMAC_Key and valid for 15 minutes. */
+                HMAC_Key: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["UpdateInstallationRequest"];
+                "text/json": components["schemas"]["UpdateInstallationRequest"];
+                "application/*+json": components["schemas"]["UpdateInstallationRequest"];
+            };
+        };
+        responses: {
+            /** @description The new state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["InstallationDto"];
+                    "application/json": components["schemas"]["InstallationDto"];
+                    "text/json": components["schemas"]["InstallationDto"];
+                };
+            };
+            /** @description The time limit is out of range. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The caller is not the platform administrator. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Platform_HandOver: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Provide HMAC Key generated with Authentication / Request_HMAC_Key and valid for 15 minutes. */
+                HMAC_Key: string;
+            };
+            path: {
+                serverId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The standby is the master now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["InstallationDto"];
+                    "application/json": components["schemas"]["InstallationDto"];
+                    "text/json": components["schemas"]["InstallationDto"];
+                };
+            };
+            /** @description The caller is not the platform administrator. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such server. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description This server is not the master, the server is not its standby, or the standby has no key. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The standby could not be reached or did not take over; this server stays the master. */
+            502: {
                 headers: {
                     [name: string]: unknown;
                 };

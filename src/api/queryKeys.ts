@@ -14,6 +14,8 @@ export const queryKeys = {
   platformMembers: (companyId: number) => ['platform', 'companies', companyId, 'members'] as const,
   platformInvitations: (companyId: number) => ['platform', 'companies', companyId, 'invitations'] as const,
   platformServers: ['platform', 'servers'] as const,
+  /** The takeover of the master role: counter, settings and what this server knows of its pair. */
+  installation: ['platform', 'installation'] as const,
   replicaStatus: (serverId: number) => ['replicaStatus', serverId] as const,
   /** Every list of People across Companies (the prefix of platformUsers). */
   platformUsersAll: ['platform', 'users'] as const,

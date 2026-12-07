@@ -96,6 +96,7 @@ const REVIEWED_KEYS = new Set<string>([
   'pages/platform/PlatformCompaniesPage.tsx: (grant.error ?? revoke.error)!.message',
   'pages/platform/PlatformCompanyProfile.tsx: error',
   'pages/platform/PlatformServersPage.tsx: SERVER_ROLE_LABEL[role]',
+  'pages/platform/TakeoverSection.tsx: SERVER_ROLE_LABEL[roleOf(peer.role)]',
   'pages/platform/PlatformServersPage.tsx: own.text',
   'pages/platform/PlatformServersPage.tsx: problems.deviceIdFrom',
   'pages/platform/PlatformServersPage.tsx: problems.deviceIdTo',

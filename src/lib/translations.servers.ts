@@ -97,8 +97,8 @@ export const HU_SERVERS: Record<string, string> = {
     'Az az egy szerver, ahol a cégeket, az embereket, az eszközöket és azok hitelesítő adatait létrehozzák és módosítják. Egy telepítésben egy van belőle.',
   'Holds the Devices assigned to it and their data, and a copy of the people and Devices it needs from the master.':
     'A hozzá rendelt eszközöket és azok adatait tárolja, valamint a masterről a neki szükséges emberek és eszközök másolatát.',
-  'A complete copy of another server that can take its place. Only recorded for now: nothing is copied or switched over yet.':
-    'Egy másik szerver teljes másolata, amely át tudja venni a helyét. Egyelőre csak nyilvántartjuk: még semmi nem másolódik és nincs átállás.',
+  'A complete copy of the master that takes its place when the master stops answering. Its database must be set up as a copy that follows the master.':
+    'A master teljes másolata, amely átveszi a helyét, ha a master nem válaszol. Az adatbázisát a mastert követő másolatként kell beállítani.',
   'The servers of this installation: the master and every further server. Each server has its own database; here you say which companies it serves and with which Device ids, create its key and test the connection to it.':
     'A telepítés szerverei: a master és minden további szerver. Minden szervernek saját adatbázisa van; itt adod meg, mely cégeket szolgálja ki és mely eszközazonosítókkal, itt hozod létre a kulcsát, és itt teszteled a kapcsolatot.',
   'No master is set': 'Nincs beállítva master',
@@ -215,4 +215,112 @@ export const HU_SERVERS: Record<string, string> = {
     'Az eszköz szervere nem fogadta el a bejelentkezésedet. Ugyanennek a felhasználónak, ugyanazzal a jelszóval léteznie kell azon a szerveren.',
   "This Issue belongs to a Device on another server. Open it from that Device's Issue list.":
     'Ez a probléma egy másik szerveren lévő eszközhöz tartozik. Nyisd meg az eszköz problémalistájából.',
+  // the takeover of the master role by a standby (S13)
+  'Takeover of the master role':
+    'A master szerep átvétele',
+  'Takeover counter: {0}':
+    'Átvételi számláló: {0}',
+  'This server no longer accepts Devices':
+    'Ez a szerver már nem fogad eszközöket',
+  'Another server took the master role over.':
+    'Egy másik szerver átvette a master szerepet.',
+  'You are on the standby: it accepts no Devices and its data cannot be changed until it takes the master role over.':
+    'A tartalék szerveren vagy: nem fogad eszközöket, és az adatai nem módosíthatók, amíg át nem veszi a master szerepet.',
+  'This server does not know which entry it is (Server__Id in its .env file), so it neither watches nor is watched: no takeover can happen.':
+    'Ez a szerver nem tudja, melyik bejegyzés ő (Server__Id a .env fájljában), ezért nem figyel és őt sem figyelik: átvétel nem történhet.',
+  'Last takeover: {0}':
+    'Utolsó átvétel: {0}',
+  'Automatic takeover':
+    'Automatikus átvétel',
+  'On: the standby takes over by itself':
+    'Be: a tartalék magától átveszi',
+  'Off: only a person changes the master':
+    'Ki: a mastert csak ember váltja',
+  'Take over after (seconds)':
+    'Átvétel ennyi után (másodperc)',
+  'The time limit must be between {0} and {1} seconds.':
+    'Az időkorlát {0} és {1} másodperc között lehet.',
+  'Save settings': 'Beállítások mentése',
+  'Takeover settings saved':
+    'Az átvétel beállításai elmentve',
+  'When the master does not answer its standby for this long, the standby makes itself the master and takes the companies and Devices of the old one. Switched off, the master changes only by Hand over, or by Server__ForceMaster in the .env file of the standby.':
+    'Ha a master ennyi ideig nem válaszol a tartalékának, a tartalék masterré teszi magát, és átveszi a régi master cégeit és eszközeit. Kikapcsolva a master csak Átadással változik, vagy a tartalék .env fájljában a Server__ForceMaster beállítással.',
+  'Not checked yet':
+    'Még nem ellenőrzött',
+  'Answers':
+    'Válaszol',
+  'Does not answer':
+    'Nem válaszol',
+  'Stood down':
+    'Visszalépett',
+  '{0}, takeover counter {1}':
+    '{0}, átvételi számláló: {1}',
+  'Last answered {0}':
+    'Utoljára válaszolt: {0}',
+  'It has not answered since this server started.':
+    'A szerver indulása óta nem válaszolt.',
+  'Its database is not a copy that follows the master: after a takeover it would serve from its own, different data. Set its database up as a replica of the master.':
+    'Az adatbázisa nem a mastert követő másolat: átvétel után a saját, eltérő adataiból szolgálna ki. Állítsd be az adatbázisát a master replikájaként.',
+  'Handing over…':
+    'Átadás…',
+  'Hand over to {0}':
+    'Átadás neki: {0}',
+  'For planned work on the master: the standby becomes the master now.':
+    'Tervezett munkához a masteren: a tartalék most masterré válik.',
+  'Hand the master role over':
+    'A master szerep átadása',
+  'Hand over':
+    'Átadás',
+  '{0} is the master now':
+    'Mostantól {0} a master',
+  'This server stops accepting Devices at once, and {0} becomes the master with the companies and Devices of this one. The Devices keep their records and send them again to the new master. This server stays out of service until it is set up again as the standby of {0}. If {0} cannot be reached, nothing changes.':
+    'Ez a szerver azonnal abbahagyja az eszközök fogadását, és {0} lesz a master, ennek a szervernek a cégeivel és eszközeivel. Az eszközök megtartják a rekordjaikat, és újra elküldik az új masternek. Ez a szerver üzemen kívül marad, amíg újra be nem állítod {0} tartalékaként. Ha {0} nem érhető el, semmi nem változik.',
+  'Server-to-server address':
+    'Szerverek közötti cím',
+  'Optional. The whole address the other servers of the installation call this one on, for example http://10.0.0.5:5065. Needed when two servers answer on the same public name; empty = the address above.':
+    'Nem kötelező. A teljes cím, amelyen a telepítés többi szervere ezt a szervert hívja, például http://10.0.0.5:5065. Akkor kell, ha két szerver ugyanazon a nyilvános néven válaszol; üresen = a fenti cím.',
+  'Between servers: {0}':
+    'Szerverek között: {0}',
+  'The address between servers must be a whole http:// or https:// address without a path, for example http://10.0.0.5:5065.':
+    'A szerverek közötti cím teljes http:// vagy https:// cím legyen útvonal nélkül, például http://10.0.0.5:5065.',
+  '{0} took the master role over (generation {1}, this server holds {2}). This server accepts no Devices: make it the standby of {0}.':
+    '{0} átvette a master szerepet (számláló: {1}, ezen a szerveren: {2}). Ez a szerver nem fogad eszközöket: állítsd be {0} tartalékaként.',
+  'The master role was handed over to {0}. This server accepts no Devices: make it the standby of {0}.':
+    'A master szerepet átadtuk neki: {0}. Ez a szerver nem fogad eszközöket: állítsd be {0} tartalékaként.',
+  'Handing the master role over to {0}.':
+    'A master szerep átadása folyamatban neki: {0}.',
+  '{0} did not take over (HTTP {1}). This server stays the master.':
+    '{0} nem vette át (HTTP {1}). Ez a szerver marad a master.',
+  '{0} could not be reached. This server stays the master.':
+    '{0} nem érhető el. Ez a szerver marad a master.',
+  '{0} is not a standby of this master.':
+    '{0} nem ennek a masternek a tartaléka.',
+  '{0} has no key: create its key and write it into its .env file first.':
+    '{0} szervernek nincs kulcsa: előbb hozd létre a kulcsát, és írd be a .env fájljába.',
+  'Automatic: the master ({0}) did not answer for {1} seconds.':
+    'Automatikus: a master ({0}) {1} másodpercig nem válaszolt.',
+  'Another server answered at that address (Server__Id {0}).':
+    'Azon a címen egy másik szerver válaszolt (Server__Id {0}).',
+  'The address answered HTTP {0}.':
+    'A cím HTTP {0} választ adott.',
+  'Handed over by the platform administrator.':
+    'A platform adminisztrátora adta át.',
+  'Forced by Server__ForceMaster in the .env file.':
+    'A .env fájl Server__ForceMaster beállítása kényszerítette ki.',
+  'The server that answered does not hold the key issued for this entry.':
+    'A válaszoló szervernél nincs meg a bejegyzéshez kiadott kulcs.',
+  'Only the master can hand its role over. Open the Servers page of the master.':
+    'Csak a master adhatja át a szerepét. Nyisd meg a master Szerverek oldalát.',
+  'This server has already stood down.':
+    'Ez a szerver már visszalépett.',
+  'A takeover is already under way.':
+    'Már folyamatban van egy átvétel.',
+  'This server does not know which registry entry it is (Server__Id).':
+    'Ez a szerver nem tudja, melyik bejegyzés ő (Server__Id).',
+  'Only a standby can take the master role over.':
+    'Csak tartalék veheti át a master szerepet.',
+  'This server is not the standby of the master.':
+    'Ez a szerver nem a master tartaléka.',
+  'The database of this server could not be made writable (pg_promote).':
+    'A szerver adatbázisát nem sikerült írhatóvá tenni (pg_promote).',
 };

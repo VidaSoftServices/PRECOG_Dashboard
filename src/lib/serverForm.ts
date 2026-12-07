@@ -19,6 +19,8 @@ export interface ServerFormValues {
   role: ServerRole;
   /** The id of the server a standby is the copy of, as the select holds it ('' = none chosen). */
   standbyOfServerId: string;
+  /** The address the servers use among themselves ('' = the public address): a whole http(s) address without a path. */
+  linkAddress: string;
   notes: string;
 }
 
@@ -36,7 +38,28 @@ export function isValidServerAddress(input: string): boolean {
   return DNS_NAME.test(value);
 }
 
+/** The address between servers: empty, or scheme://host[:port] of http or https - no path, query, fragment or user name; at most 300 characters. The API checks again. */
+export function isValidLinkAddress(input: string): boolean {
+  const value = input.trim();
+  if (value === '') return true;
+  if (value.length > 300 || /\s/.test(value)) return false;
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return false;
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return false;
+  return url.hostname !== '' && url.username === '' && url.password === '' && (url.pathname === '/' || url.pathname === '') && url.search === '' && url.hash === '' && !value.includes('?') && !value.includes('#');
+}
+
 const isWhole = (text: string, min: number, max: number) => /^\d+$/.test(text) && Number(text) >= min && Number(text) <= max;
+
+export const FAILOVER_MIN_SECONDS = 15;
+export const FAILOVER_MAX_SECONDS = 3600;
+
+/** The automatic takeover's time limit as typed: a whole number of seconds between 15 and 3600 (the API checks again). */
+export const isValidFailoverLimit = (text: string) => /^\d+$/.test(text.trim()) && Number(text) >= FAILOVER_MIN_SECONDS && Number(text) <= FAILOVER_MAX_SECONDS;
 
 /** The problems of a form, keyed by field; each value is an English text to pass through t(). Empty when the form is fine. */
 export function checkServerForm(form: ServerFormValues): Partial<Record<keyof ServerFormValues, string>> {
@@ -47,6 +70,8 @@ export function checkServerForm(form: ServerFormValues): Partial<Record<keyof Se
   const port = form.port.trim();
   if (port !== '' && !isWhole(port, 1, 65535)) problems.port = 'The port must be between 1 and 65535.';
   if (form.role === 'Standby' && form.standbyOfServerId === '') problems.standbyOfServerId = 'A standby must name the server it is the copy of.';
+  if (!isValidLinkAddress(form.linkAddress))
+    problems.linkAddress = 'The address between servers must be a whole http:// or https:// address without a path, for example http://10.0.0.5:5065.';
   if (form.notes.length > 1000) problems.notes = 'The notes are at most 1000 characters.';
   return problems;
 }
@@ -104,5 +129,28 @@ export function translateServerError(message: string, t: (text: string, ...args:
   if (noAnswer) return t('No answer within {0} seconds.', noAnswer[1]);
   const http = /^The address answered HTTP (\d+), not as a PRECOG API of this version\.$/.exec(message);
   if (http) return t('The address answered HTTP {0}, not as a PRECOG API of this version.', http[1]);
+  // the takeover of the master role
+  const tookOver = /^(.+) took the master role over \(generation (\d+), this server holds (\d+)\)\. This server accepts no Devices: make it the standby of (.+)\.$/.exec(message);
+  if (tookOver) return t('{0} took the master role over (generation {1}, this server holds {2}). This server accepts no Devices: make it the standby of {0}.', tookOver[1], tookOver[2], tookOver[3]);
+  const handedOver = /^The master role was handed over to (.+)\. This server accepts no Devices: make it the standby of (.+)\.$/.exec(message);
+  if (handedOver) return t('The master role was handed over to {0}. This server accepts no Devices: make it the standby of {0}.', handedOver[1]);
+  const handing = /^Handing the master role over to (.+)\.$/.exec(message);
+  if (handing) return t('Handing the master role over to {0}.', handing[1]);
+  const refused = /^(.+) did not take over \(HTTP (\d+)\)\. This server stays the master\.$/.exec(message);
+  if (refused) return t('{0} did not take over (HTTP {1}). This server stays the master.', refused[1], refused[2]);
+  const unreachable = /^(.+) could not be reached\. This server stays the master\.$/.exec(message);
+  if (unreachable) return t('{0} could not be reached. This server stays the master.', unreachable[1]);
+  const notStandby = /^(.+) is not a standby of this master\.$/.exec(message);
+  if (notStandby) return t('{0} is not a standby of this master.', notStandby[1]);
+  const noKey = /^(.+) has no key: create its key and write it into its \.env file first\.$/.exec(message);
+  if (noKey) return t('{0} has no key: create its key and write it into its .env file first.', noKey[1]);
+  const limit = /^The time limit must be between (\d+) and (\d+) seconds\.$/.exec(message);
+  if (limit) return t('The time limit must be between {0} and {1} seconds.', limit[1], limit[2]);
+  const silent = /^Automatic: the master \((.+)\) did not answer for (\d+) seconds\.$/.exec(message);
+  if (silent) return t('Automatic: the master ({0}) did not answer for {1} seconds.', silent[1], silent[2]);
+  const another = /^Another server answered at that address \(Server__Id (.+)\)\.$/.exec(message);
+  if (another) return t('Another server answered at that address (Server__Id {0}).', another[1]);
+  const plainHttp = /^The address answered HTTP (\d+)\.$/.exec(message);
+  if (plainHttp) return t('The address answered HTTP {0}.', plainHttp[1]);
   return t(message);
 }

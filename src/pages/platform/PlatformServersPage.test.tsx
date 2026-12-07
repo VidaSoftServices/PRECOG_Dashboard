@@ -77,7 +77,7 @@ function mockApi(servers: PlatformServerDto[], overrides: Record<string, Answer>
     const answer: Answer =
       overrides[`${request.method} ${path}`] ??
       (request.method === 'GET'
-        ? { status: 200, body: path === '/api/Platform/Companies' ? COMPANIES : servers }
+        ? { status: 200, body: path === '/api/Platform/Companies' ? COMPANIES : path === '/api/Platform/Installation' ? { generation: 0, autoFailover: true, failoverAfterSeconds: 60, peers: [] } : servers }
         : request.method === 'DELETE'
           ? { status: 204 }
           : { status: 200, body: {} });
@@ -191,7 +191,7 @@ describe('PlatformServersPage: adding, changing and deleting a server', () => {
     const post = calls.find((c) => c.method === 'POST')!;
     expect(post.path).toBe('/api/Platform/Servers');
     expect(post.hasKey).toBe(true);
-    expect(post.body).toEqual({ name: 'Cloud 1', address: 'cloud-1.example.test', port: 8443, useTls: true, enabled: true, role: 'Master', standbyOfServerId: null, notes: null });
+    expect(post.body).toEqual({ name: 'Cloud 1', address: 'cloud-1.example.test', port: 8443, useTls: true, enabled: true, role: 'Master', standbyOfServerId: null, linkAddress: null, notes: null });
     await waitFor(() => expect(calls.filter((c) => c.method === 'GET' && c.path === '/api/Platform/Servers').length).toBeGreaterThan(1));
   });
 
